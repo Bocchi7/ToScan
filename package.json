@@ -10,17 +10,23 @@
     "dev": "concurrently --kill-others-on-fail --names api,web \"npm:dev:api\" \"npm:dev:web\"",
     "dev:api": "node --watch src/server/index.ts",
     "dev:web": "vite",
+    "dev:mock": "vite --mode mock",
     "check": "tsc --noEmit",
     "test": "node --test src/server/app.test.ts",
-    "build": "npm run check && vite build"
+    "build": "npm run check && vite build",
+    "build:extension": "vite build --config vite.extension.config.ts",
+    "test:browser": "playwright test"
   },
   "dependencies": {
     "@fastify/cookie": "^11.0.0",
     "fastify": "^5.0.0",
+    "lucide-react": "^1.79.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@types/chrome": "^0.3.8",
     "@types/node": "^24.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",

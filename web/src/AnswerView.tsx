@@ -1,0 +1,84 @@
+import { CircleAlert, ExternalLink, FileText, Link2 } from 'lucide-react';
+import type { Citation, Gap, Section, Source } from '../../src/contracts.ts';
+import { parseWebUrl } from '../../src/link-import.ts';
+import type { Turn } from './workspace.ts';
+
+const sections: Array<[Section, string]> = [
+  ['conditions', '适用条件'], ['platformRights', '平台权利'],
+  ['impact', '对你的影响'], ['choices', '可选行动'],
+];
+
+const gapText = {
+  BLOCKED_URL: '这个地址无法读取',
+  LOGIN_REQUIRED: '读取该协议需要登录',
+  FETCH_FAILED: '未能读取该协议',
+  TEXT_UNAVAILABLE: '未找到可用的协议正文',
+  MISSING_CLAUSE: '缺少相关条款',
+  AMBIGUOUS_CLAUSE: '条款含义待确认',
+  CONFLICTING_SOURCES: '材料之间存在冲突',
+  BUDGET_EXHAUSTED: '已达到本次补查上限',
+  CITATION_INVALID: '部分引文未通过核对',
+} satisfies Record<Gap['code'], string>;
+
+export function ExternalSource({ url, children }: { url: string; children?: React.ReactNode }) {
+  const parsed = parseWebUrl(url);
+  return parsed
+    ? <a href={parsed.href} target="_blank" rel="noopener noreferrer">{children ?? url}<ExternalLink size={13} aria-hidden="true" /></a>
+    : <span>{children ?? url}</span>;
+}
+
+export function AnswerView({ turn, index, onCitation, onSource }: {
+  turn: Turn;
+  index: number;
+  onCitation: (citation: Citation) => void;
+  onSource: (source: Source) => void;
+}) {
+  const { input, answer } = turn;
+  const citations = new Map(answer.citations.map((citation, index) => [citation.id, { citation, index }]));
+  const sources = new Map(answer.sources.map((source) => [source.id, source]));
+
+  return <article className="turn" id={'turn-' + index}>
+    <header className="turn-question">
+      <p className="label">你的问题</p>
+      <h2>{input.question}</h2>
+      {input.rows.length > 0 && <details className="submitted">
+        <summary>本轮提交的链接 · {input.rows.length}</summary>
+        <ul>{input.rows.map((url) => <li key={url}><ExternalSource url={url} /></li>)}</ul>
+      </details>}
+    </header>
+    <div className="answer">
+      <h3 className="major-label"><FileText size={17} aria-hidden="true" />分析结果</h3>
+      {!answer.findings.length && <p className="muted">当前材料不足以给出结论。</p>}
+      {sections.map(([section, label]) => {
+        const findings = answer.findings.filter((finding) => finding.section === section);
+        return findings.length > 0 && <section className="finding-group" key={section}>
+          <h4>{label}</h4>
+          <ul>{findings.map((finding, i) => <li key={i}>{finding.text}{finding.citationIds.map((id) => {
+            const evidence = citations.get(id);
+            if (!evidence) return null;
+            const { citation, index } = evidence;
+            const source = sources.get(citation.documentId);
+            return <button className="citation" type="button" key={id} onClick={() => onCitation(citation)}
+              aria-label={'查看引文 ' + (index + 1) + (source ? '：' + source.title : '')}>
+              {index + 1}
+            </button>;
+          })}</li>)}</ul>
+        </section>;
+      })}
+      {answer.gaps.length > 0 && <section className="gaps">
+        <h4><CircleAlert size={16} aria-hidden="true" />待确认事项</h4>
+        <ul>{answer.gaps.map((gap, index) => <li key={index}>
+          <span>{gapText[gap.code]}</span>
+          {'url' in gap && <ExternalSource url={gap.url} />}
+          {'detail' in gap && <p>{gap.detail}</p>}
+        </li>)}</ul>
+      </section>}
+      {answer.sources.length > 0 && <section className="turn-sources">
+        <h4>引用来源</h4>
+        <ul>{answer.sources.map((source) => <li key={source.id}>
+          <button type="button" onClick={() => onSource(source)}><Link2 size={14} aria-hidden="true" />{source.title || source.url}</button>
+        </li>)}</ul>
+      </section>}
+    </div>
+  </article>;
+}

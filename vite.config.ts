@@ -6,6 +6,7 @@ import config from './config/default.json' with { type: 'json' };
 export default defineConfig({
   plugins: [react()],
   root: fileURLToPath(new URL('./web', import.meta.url)),
+  envDir: fileURLToPath(new URL('.', import.meta.url)),
   build: {
     outDir: fileURLToPath(new URL('./dist/web', import.meta.url)),
     emptyOutDir: true,

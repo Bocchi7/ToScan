@@ -1,6 +1,6 @@
 # ToScan
 
-设计见[整体架构](architecture.md)和[分工与接口规格](interface-spec.md)。
+设计见[整体架构](architecture.md)、[分工与接口规格](interface-spec.md)和[Alice 的网页与扩展方案](alice-design.md)。
 
 ## 本地运行
 
@@ -11,7 +11,32 @@ npm ci
 npm run dev
 ```
 
-终端会显示 Vite 网页地址。网页通过 Vite 代理访问 `/api`，可用 `/api/health` 检查接线。`npm test` 以注入的模拟服务验证分析接口，`npm run build` 检查类型并构建网页。浏览器扩展可在 Chrome 或 Edge 的扩展管理页以「加载已解压的扩展程序」加载 `extension/`。
+终端会显示 Vite 网页地址。网页通过 Vite 代理访问 `/api`，可用 `/api/health` 检查接线。可选的 `VITE_TOSCAN_FEEDBACK_URL` 设为反馈表地址，网页在页眉显示反馈入口。
+
+## 网页模拟联调
+
+```sh
+npm run dev:mock -- --port 5174 --strictPort
+```
+
+打开终端显示的地址。右上角可以切换完整答案、材料缺失、超时、对话失效和其他测试场景。模拟模式使用内置样例。`npm run dev` 和发布构建通过 HTTP 调用真实 API。
+
+## 打包扩展
+
+在 PowerShell 中设置目标网页地址后构建。联调包指向本机 Vite，内测包指向实际 HTTPS 站点。
+
+```powershell
+$env:VITE_TOSCAN_WEB_URL = 'http://localhost:5174'
+npm run build:extension
+```
+
+在 Chrome 或 Edge 的扩展管理页以「加载已解压的扩展程序」加载 `dist/extension/`。打开普通网页，点击扩展图标扫描并勾选要导入的协议。
+
+扫描结果包含当前已渲染的协议、隐私政策等相关入口。打开网页的登录弹窗或展开菜单后，再打开扩展即可扫描新增内容。扩展自动解析可识别的条款地址并显示完整 URL，勾选后点「导入到 ToScan」。如果某项地址无法解析，可从原网页打开条款并复制地址到 ToScan。跨域嵌入页面需按来源授权，授权后回到原页重新打开扩展。
+
+## 验证
+
+`npm test` 验证 Fastify 路由，`npm run build` 检查类型并构建网页。首次运行浏览器测试前用 `npx playwright install chromium` 安装测试浏览器，再执行 `npm run test:browser`，覆盖多链接导入、引用切换、超时重试、恢复与清除，以及窄屏布局。
 
 ## 开发入口
 
