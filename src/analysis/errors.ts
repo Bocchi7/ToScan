@@ -1,7 +1,7 @@
 export type AnalysisErrorCode =
   | 'INVALID_CONFIG' | 'INPUT_TOO_LONG' | 'NO_MATERIALS'
   | 'MODEL_REQUEST_FAILED' | 'MODEL_TIMEOUT' | 'MODEL_RESPONSE_INVALID'
-  | 'INVALID_DRAFT';
+  | 'INVALID_DRAFT' | 'TOOL_EXECUTION_FAILED';
 
 export interface ModelResponseDiagnostics {
   finishReason: string | null;

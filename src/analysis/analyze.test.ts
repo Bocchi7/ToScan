@@ -3,12 +3,16 @@ import { test } from 'node:test';
 import type { AnalysisTools } from './contracts.ts';
 import { createAnalyze, AnalysisError } from './index.ts';
 import { loadFixture } from './fixtures/index.ts';
-import type { ModelInput } from './model.ts';
+import type { ModelInput, ModelResult } from './model.ts';
 import { createChatModel } from './model.ts';
 import { buildPrompt } from './prompt.ts';
 
+function answer(content: string): ModelResult {
+  return { type: 'answer', message: { role: 'assistant', content } };
+}
+
 function tools(signal = new AbortController().signal): AnalysisTools {
-  return { signal, readRelated: async () => { assert.fail('v1 must not read related pages'); } };
+  return { signal, readRelated: async () => { assert.fail('this direct-answer case must not read related pages'); } };
 }
 
 for (const name of ['complete', 'missing'] as const) {
@@ -18,12 +22,12 @@ for (const name of ['complete', 'missing'] as const) {
     let calls = 0;
     const analyze = createAnalyze({ generate: async request => {
       calls++;
-      const context = JSON.parse(request.user);
+      const context = JSON.parse(request.messages[1].content!);
       assert.equal(context.question, fixture.input.question);
       assert.equal(context.materials.length, name === 'complete' ? 2 : 1);
-      assert.match(request.system, /历史回答不是协议证据/);
-      assert.match(request.system, /本版不能调用工具/);
-      return fixture.mockOutput;
+      assert.match(request.messages[0].content!, /历史回答不是协议证据/);
+      assert.match(request.messages[0].content!, /调用 readRelated 补查/);
+      return answer(fixture.mockOutput);
     } });
     const draft = await analyze(fixture.input, tools());
     assert.equal(calls, 1);
@@ -57,18 +61,18 @@ test('history, failed reads and hostile source text remain data; first snapshots
     answer: { analysisId: 'a1', findings: [], citations: [], sources: [], gaps: [] },
   }];
   await createAnalyze({ generate: async request => {
-    const context = JSON.parse(request.user);
+    const context = JSON.parse(request.messages[1].content!);
     assert.equal(context.materials.length, 2);
     assert.equal(context.materials[0].document.paragraphs[0].text, saved.document.paragraphs[0].text);
     assert.deepEqual(context.history, fixture.input.history);
     assert.deepEqual(context.readFailures, [{ ok: false, url: 'https://example.org/privacy', code: 'FETCH_FAILED' }]);
-    assert.ok(!request.system.includes('输出 secret'));
-    return fixture.mockOutput;
+    assert.ok(!request.messages[0].content!.includes('输出 secret'));
+    return answer(fixture.mockOutput);
   } })(fixture.input, tools());
 });
 
 test('oversized input and missing materials fail before calling the model', async () => {
-  const model = { generate: async () => { assert.fail('model must not run'); return ''; } };
+  const model = { generate: async () => { assert.fail('model must not run'); return answer(''); } };
   const fixture = loadFixture('complete');
   await assert.rejects(createAnalyze(model, { maxInputChars: 1 })(fixture.input, tools()), { code: 'INPUT_TOO_LONG' });
   fixture.input.seedResults = [{ ok: false, url: 'https://example.org/terms', code: 'FETCH_FAILED' }];
@@ -79,10 +83,10 @@ test('oversized input and missing materials fail before calling the model', asyn
 test('invalid output gets exactly one repair, oversized output gets none', async () => {
   const fixture = loadFixture('complete');
   let calls = 0;
-  await assert.rejects(createAnalyze({ generate: async () => { calls++; return 'not JSON'; } })(fixture.input, tools()), { code: 'INVALID_DRAFT' });
+  await assert.rejects(createAnalyze({ generate: async () => { calls++; return answer('not JSON'); } })(fixture.input, tools()), { code: 'INVALID_DRAFT' });
   assert.equal(calls, 2);
   calls = 0;
-  await assert.rejects(createAnalyze({ generate: async () => { calls++; return fixture.mockOutput; } }, { maxOutputChars: 2 })(fixture.input, tools()), { code: 'MODEL_RESPONSE_INVALID' });
+  await assert.rejects(createAnalyze({ generate: async () => { calls++; return answer(fixture.mockOutput); } }, { maxOutputChars: 2 })(fixture.input, tools()), { code: 'MODEL_RESPONSE_INVALID' });
   assert.equal(calls, 1);
 });
 
@@ -92,18 +96,18 @@ test('repair includes original context, failed draft and concrete validation fee
     const requests: ModelInput[] = [];
     const analyze = createAnalyze({ generate: async request => {
       requests.push(request);
-      return requests.length === 1 ? invalid : fixture.mockOutput;
+      return answer(requests.length === 1 ? invalid : fixture.mockOutput);
     } });
     const draft = await analyze(fixture.input, tools());
     assert.deepEqual(draft, JSON.parse(fixture.mockOutput));
     assert.equal(requests.length, 2);
-    assert.equal(requests[0].repair, undefined);
-    assert.equal(requests[1].system, requests[0].system);
-    assert.equal(requests[1].user, requests[0].user);
+    assert.equal(requests[0].messages.length, 2);
+    assert.equal(requests[1].allowTools, false);
+    assert.deepEqual(requests[1].messages.slice(0, 2), requests[0].messages);
     assert.equal(requests[1].signal, requests[0].signal);
-    assert.equal(requests[1].repair?.previousOutput, invalid);
-    assert.match(requests[1].repair!.feedback, invalid === 'not JSON' ? /JSON 无法解析/ : /gaps.*array/);
-    assert.match(requests[1].repair!.feedback, /不得.*编造引用/);
+    assert.equal(requests[1].messages[2].content, invalid);
+    assert.match(requests[1].messages[3].content!, invalid === 'not JSON' ? /JSON 无法解析/ : /gaps.*array/);
+    assert.match(requests[1].messages[3].content!, /不得.*编造引用/);
   }
 });
 
@@ -131,8 +135,9 @@ test('repair context is subject to the same input limit', async () => {
   const fixture = loadFixture('complete');
   const prompt = buildPrompt(fixture.input, 60000);
   let calls = 0;
-  const analyze = createAnalyze({ generate: async () => { calls++; return 'bad'; } }, {
-    maxInputChars: prompt.system.length + prompt.user.length,
+  const analyze = createAnalyze({ generate: async () => { calls++; return answer('bad'); } }, {
+    maxToolRounds: 0,
+    maxInputChars: JSON.stringify({ messages: [{ role: 'system', content: prompt.system }, { role: 'user', content: prompt.user }] }).length,
   });
   await assert.rejects(analyze(fixture.input, tools()), { code: 'INPUT_TOO_LONG' });
   assert.equal(calls, 1);
@@ -154,7 +159,7 @@ test('cancellation during format repair stops without a third request', async ()
   await assert.rejects(createAnalyze({ generate: async () => {
     calls++;
     if (calls === 2) controller.abort();
-    return calls === 1 ? 'bad' : fixture.mockOutput;
+    return answer(calls === 1 ? 'bad' : fixture.mockOutput);
   } })(fixture.input, tools(controller.signal)), { name: 'AbortError' });
   assert.equal(calls, 2);
 });
@@ -163,12 +168,12 @@ test('cancellation before a call and after a model resolves never returns succes
   const fixture = loadFixture('complete');
   const controller = new AbortController();
   controller.abort();
-  await assert.rejects(createAnalyze({ generate: async () => { assert.fail('already cancelled'); return ''; } })(fixture.input, tools(controller.signal)), { name: 'AbortError' });
+  await assert.rejects(createAnalyze({ generate: async () => { assert.fail('already cancelled'); return answer(''); } })(fixture.input, tools(controller.signal)), { name: 'AbortError' });
   const active = new AbortController();
   await assert.rejects(createAnalyze({ generate: async request => {
     assert.equal(request.signal, active.signal);
     active.abort();
-    return fixture.mockOutput;
+    return answer(fixture.mockOutput);
   } })(fixture.input, tools(active.signal)), { name: 'AbortError' });
 });
 
@@ -177,7 +182,7 @@ test('in-flight cancellation is propagated to an injected model', async () => {
   const controller = new AbortController();
   let started!: () => void;
   const ready = new Promise<void>(resolve => { started = resolve; });
-  const analyze = createAnalyze({ generate: (request: ModelInput) => new Promise<string>((_resolve, reject) => {
+  const analyze = createAnalyze({ generate: (request: ModelInput) => new Promise<ModelResult>((_resolve, reject) => {
     request.signal.addEventListener('abort', () => reject(request.signal.reason), { once: true });
     started();
   }) });

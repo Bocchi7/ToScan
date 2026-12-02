@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createChatModel, createModelFromEnv } from './model.ts';
-import type { ChatModelOptions } from './model.ts';
+import type { ChatModelOptions, ModelInput } from './model.ts';
 import { AnalysisError } from './errors.ts';
 
 const options = { baseUrl: 'https://model.example/v1/', apiKey: 'test-secret', model: 'deepseek-flash', timeoutMs: 1000, maxCompletionTokens: 100 };
-const input = () => ({ system: 'Return JSON.', user: '{"question":"test"}', signal: new AbortController().signal });
+const input = (): ModelInput => ({ messages: [{ role: 'system', content: 'Return JSON.' }, { role: 'user', content: '{"question":"test"}' }], allowTools: false, signal: new AbortController().signal });
 const answer = '{"findings":[],"gaps":[]}';
 const success = () => Response.json({ choices: [{ finish_reason: 'stop', message: { role: 'assistant', content: answer } }] });
 
@@ -27,7 +27,7 @@ test('adapter sends one configured JSON request and passes cancellation', async 
     assert.ok(init?.signal);
     return success();
   });
-  assert.equal(await model.generate(input()), answer);
+  assert.equal((await model.generate(input())).message.content, answer);
   assert.equal(calls, 1);
 });
 
@@ -103,7 +103,7 @@ test('invalid responses retain finish reason, exact content and token usage for 
   });
 });
 
-test('DeepSeek uses max_tokens and explicit thinking parameters, preserving final content only', async () => {
+test('DeepSeek uses max_tokens and explicit thinking parameters, keeping reasoning separate from final content', async () => {
   for (const thinking of ['enabled', 'disabled'] as const) {
     const model = createChatModel({ ...options, provider: 'deepseek', thinking, reasoningEffort: 'high' }, async (_url, init) => {
       const body = JSON.parse(String(init?.body));
@@ -113,7 +113,7 @@ test('DeepSeek uses max_tokens and explicit thinking parameters, preserving fina
       assert.equal(body.reasoning_effort, thinking === 'enabled' ? 'high' : undefined);
       return Response.json({ choices: [{ finish_reason: 'stop', message: { content: answer, reasoning_content: 'internal reasoning', tool_calls: [] } }] });
     });
-    assert.equal(await model.generate(input()), answer);
+    assert.equal((await model.generate(input())).message.content, answer);
   }
 });
 
@@ -226,4 +226,28 @@ test('invalid configuration fails before sending credentials', () => {
     { TOSCAN_MODEL_PROVIDER: 'deepseek', TOSCAN_MODEL_REASONING_EFFORT: 'wrong' },
     { TOSCAN_MODEL_PROVIDER: 'openai', TOSCAN_MODEL_API_KEY: 'key', TOSCAN_MODEL_NAME: 'model', TOSCAN_MODEL_THINKING: 'enabled' },
   ]) assert.throws(() => createModelFromEnv(env), { code: 'INVALID_CONFIG' });
+});
+
+test('tool responses require valid unique call IDs and matching finish reason', async () => {
+  const valid = { id: 'call-1', type: 'function', function: { name: 'readRelated', arguments: '{"candidateIds":["c1"]}' } };
+  const malformed = [
+    { finish_reason: 'tool_calls', calls: [] },
+    { finish_reason: 'tool_calls', calls: [valid, valid] },
+    { finish_reason: 'tool_calls', calls: [{ ...valid, id: '' }] },
+    { finish_reason: 'tool_calls', calls: [{ ...valid, type: 'other' }] },
+    { finish_reason: 'tool_calls', calls: [{ ...valid, function: { name: 'readRelated', arguments: {} } }] },
+    { finish_reason: 'length', calls: [valid] },
+    { finish_reason: 'stop', calls: [valid] },
+  ];
+  for (const item of malformed) {
+    let requests = 0;
+    const model = createChatModel(options, async () => {
+      requests++;
+      return Response.json({ choices: [{ finish_reason: item.finish_reason, message: { content: null, tool_calls: item.calls } }] });
+    });
+    await assert.rejects(model.generate({ ...input(), allowTools: true }), { code: 'MODEL_RESPONSE_INVALID' });
+    assert.equal(requests, 1);
+  }
+  const model = createChatModel(options, async () => Response.json({ choices: [{ finish_reason: 'tool_calls', message: { content: null, tool_calls: [valid] } }] }));
+  await assert.rejects(model.generate(input()), { code: 'MODEL_RESPONSE_INVALID' });
 });

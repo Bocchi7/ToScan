@@ -1,0 +1,18 @@
+{
+  "complete": {
+    "c1": {
+      "materialId": "d2"
+    }
+  },
+  "missing": {
+    "c1": {
+      "url": "https://example.org/content-policy",
+      "code": "FETCH_FAILED"
+    }
+  },
+  "related": {
+    "c1": {
+      "materialId": "d2"
+    }
+  }
+}

@@ -23,4 +23,4 @@ npm run dev
 
 当前启动入口使用占位服务，分析路由返回 `501 NOT_IMPLEMENTED`。配置中 `limits` 的分析、读取和会话上限供后续服务实现消费。
 
-分析模块已支持根据现有材料生成 `DraftAnswer`，并在格式校验失败时最多修复一次。后端通过 `createAnalyze(model)` 接入；原文核验、会话保存和 HTTP 响应由服务层负责。具体用法见[分析模块说明](src/analysis/README.md)。
+分析模块已支持通过 `readRelated` 多轮补查材料并生成 `DraftAnswer`，格式校验失败时最多修复一次。后端通过 `createAnalyze(model)` 接入；原文核验、会话保存和 HTTP 响应由服务层负责。具体用法见[分析模块说明](src/analysis/README.md)。

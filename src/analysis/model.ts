@@ -1,17 +1,39 @@
 import OpenAI from 'openai';
-import type { ChatCompletionCreateParamsNonStreaming, ChatCompletionMessageParam } from 'openai/resources/chat/completions';
+import type { ChatCompletionCreateParamsNonStreaming } from 'openai/resources/chat/completions';
 import defaults from '../../config/default.json' with { type: 'json' };
 import { AnalysisError } from './errors.ts';
+import { readRelatedTool } from './tools.ts';
+
+export interface ModelToolCall {
+  id: string;
+  type: 'function';
+  function: { name: string; arguments: string };
+}
+
+export interface AssistantMessage {
+  role: 'assistant';
+  content: string | null;
+  reasoning_content?: string;
+  tool_calls?: ModelToolCall[];
+}
+
+export type ModelMessage =
+  | { role: 'system' | 'user'; content: string }
+  | AssistantMessage
+  | { role: 'tool'; tool_call_id: string; content: string };
+
+export type ModelResult =
+  | { type: 'answer'; message: AssistantMessage & { content: string } }
+  | { type: 'tool_calls'; message: AssistantMessage & { tool_calls: ModelToolCall[] } };
 
 export interface ModelInput {
-  system: string;
-  user: string;
+  messages: ModelMessage[];
+  allowTools: boolean;
   signal: AbortSignal;
-  repair?: { previousOutput: string; feedback: string };
 }
 
 export interface ModelClient {
-  generate(input: ModelInput): Promise<string>;
+  generate(input: ModelInput): Promise<ModelResult>;
 }
 
 const reasoningEfforts = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'] as const;
@@ -34,6 +56,13 @@ export interface ChatModelOptions {
 
 function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isToolCall(value: unknown): value is ModelToolCall {
+  return record(value) && typeof value.id === 'string' && value.id.trim().length > 0
+    && value.type === 'function' && record(value.function)
+    && typeof value.function.name === 'string' && value.function.name.trim().length > 0
+    && typeof value.function.arguments === 'string';
 }
 
 /** SDK handles transport. Each generate() makes at most one HTTP request. */
@@ -78,22 +107,13 @@ export function createChatModel(options: ChatModelOptions, fetcher: typeof fetch
       input.signal.throwIfAborted();
       // Enforce the deadline through response-body parsing as well as connection setup.
       const signal = AbortSignal.any([input.signal, AbortSignal.timeout(timeoutMs)]);
-      const messages: ChatCompletionMessageParam[] = [
-        { role: 'system', content: input.system },
-        { role: 'user', content: input.user },
-      ];
-      if (input.repair) {
-        messages.push(
-          { role: 'assistant', content: input.repair.previousOutput },
-          { role: 'user', content: input.repair.feedback },
-        );
-      }
       // DeepSeek extends the OpenAI wire format; SDK types need not know this field.
       const request: ChatCompletionCreateParamsNonStreaming & { thinking?: { type: 'enabled' | 'disabled' } } = {
         model,
-        messages,
+        messages: input.messages,
         response_format: { type: 'json_object' },
         stream: false,
+        ...(input.allowTools ? { tools: [readRelatedTool], tool_choice: 'auto' as const } : {}),
         ...(maxCompletionTokens !== undefined ? { max_tokens: maxCompletionTokens } : {}),
         thinking: { type: thinking },
         ...(thinking === 'enabled' ? { reasoning_effort: reasoningEffort } : {}),
@@ -103,12 +123,20 @@ export function createChatModel(options: ChatModelOptions, fetcher: typeof fetch
         signal.throwIfAborted();
         const choice = record(payload) && Array.isArray(payload.choices) ? payload.choices[0] : undefined;
         const message = record(choice) ? choice.message : undefined;
-        if (!record(choice) || choice.finish_reason !== 'stop' || !record(message)
-          || message.refusal || (Array.isArray(message.tool_calls) ? message.tool_calls.length > 0 : Boolean(message.tool_calls)) || message.function_call
-          || typeof message.content !== 'string' || !message.content.trim()) {
+        const calls = record(message) ? message.tool_calls : undefined;
+        const toolResponse = input.allowTools && record(choice) && choice.finish_reason === 'tool_calls'
+          && Array.isArray(calls) && calls.length > 0 && calls.every(isToolCall)
+          && new Set(calls.map(call => call.id)).size === calls.length;
+        const answerResponse = record(choice) && choice.finish_reason === 'stop'
+          && (calls === undefined || calls === null || (Array.isArray(calls) && calls.length === 0))
+          && record(message) && typeof message.content === 'string' && message.content.trim().length > 0;
+        if (!record(message) || message.refusal || message.function_call
+          || (message.content != null && typeof message.content !== 'string')
+          || (message.reasoning_content != null && typeof message.reasoning_content !== 'string')
+          || (!toolResponse && !answerResponse)) {
           const usage = record(payload) && record(payload.usage) ? payload.usage : undefined;
           const details = usage && record(usage.completion_tokens_details) ? usage.completion_tokens_details : undefined;
-          throw new AnalysisError('MODEL_RESPONSE_INVALID', '模型未返回完整文本答案，可能被截断、拒答或请求了工具。', {
+          throw new AnalysisError('MODEL_RESPONSE_INVALID', '模型响应无效：可能被截断、拒答、缺少答案或包含非法工具调用。', {
             finishReason: record(choice) && typeof choice.finish_reason === 'string' ? choice.finish_reason : null,
             rawContent: record(message) && typeof message.content === 'string' ? message.content : null,
             maxCompletionTokens: maxCompletionTokens ?? null,
@@ -116,7 +144,16 @@ export function createChatModel(options: ChatModelOptions, fetcher: typeof fetch
             reasoningTokens: typeof details?.reasoning_tokens === 'number' ? details.reasoning_tokens : null,
           });
         }
-        return message.content;
+        // Keep reasoning with the assistant turn for DeepSeek tool-call continuation.
+        const reasoning = typeof message.reasoning_content === 'string'
+          ? { reasoning_content: message.reasoning_content } : {};
+        if (toolResponse) {
+          return { type: 'tool_calls', message: {
+            role: 'assistant', content: typeof message.content === 'string' ? message.content : null,
+            ...reasoning, tool_calls: calls as ModelToolCall[],
+          } };
+        }
+        return { type: 'answer', message: { role: 'assistant', content: message.content as string, ...reasoning } };
       } catch (error) {
         input.signal.throwIfAborted();
         if (signal.aborted || error instanceof OpenAI.APIConnectionTimeoutError) {
