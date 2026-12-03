@@ -1,6 +1,8 @@
 import { parseWebUrl } from '../../src/link-import.ts';
+import { cleanDetectedUrl } from './clean-url.ts';
 import { orderLinks, scanPageLinks } from './scan.ts';
 import type { ScanResult } from './scan.ts';
+import type { SourceTarget } from './highlight.ts';
 
 function framePattern(url: string) {
   const address = parseWebUrl(url);
@@ -12,15 +14,15 @@ export async function collect(tabId: number, sourceUrl: string) {
 
   async function read(frameId: number, paths?: string[]) {
     const [frame] = await chrome.scripting.executeScript({
-      target: { tabId, frameIds: [frameId] }, func: scanPageLinks, args: [paths ?? null],
+      target: { tabId, frameIds: [frameId] }, func: scanPageLinks, args: [paths ?? null, null, true],
     });
-    return frame?.result;
+    if (frame?.result) return { documentId: frame.documentId, result: frame.result };
   }
 
   const top = await read(0);
   if (!top) return;
-  const results: Array<{ frameId: number; result: ScanResult }> = [{ frameId: 0, result: top }];
-  const unresolved = new Map(top.frames.map(({ path, url }) => [path, url]));
+  const results: Array<{ frameId: number; documentId: string; result: ScanResult }> = [{ frameId: 0, ...top }];
+  const unresolved = new Map(top.result.frames.map(({ path, url }) => [path, url]));
   const scannedFrames = new Set<number>();
   const navigation = chrome.webNavigation;
 
@@ -38,23 +40,24 @@ export async function collect(tabId: number, sourceUrl: string) {
       const paths = [...unresolved.keys()];
       const batch = await Promise.all(authorized.map(async (frame) => {
         if (!frame || scannedFrames.has(frame.frameId)) return;
-        const result = await read(frame.frameId, paths).catch(() => undefined);
-        return result ? { frame, result } : undefined;
+        const scan = await read(frame.frameId, paths).catch(() => undefined);
+        return scan ? { frame, ...scan } : undefined;
       }));
       for (const match of batch) {
         if (!match) continue;
-        const { frame, result } = match;
+        const { frame, documentId, result } = match;
         scannedFrames.add(frame.frameId);
         unresolved.delete(result.framePath);
         result.frames.forEach(({ path, url }) => unresolved.set(path, url));
-        results.push({ frameId: frame.frameId, result });
+        results.push({ frameId: frame.frameId, documentId, result });
         progressed = true;
       }
     }
   }
 
   const controlFrames = new Map<string, Array<{ frameId: number; canResolve: boolean }>>();
-  const direct = results.flatMap(({ result }) => result.candidates);
+  const direct = results.flatMap(({ result, documentId }) =>
+    result.candidates.map((candidate) => ({ ...candidate, documentId })));
   const directLabels = new Set(direct.map(({ label }) => title(label)));
   for (const { frameId, result } of results) {
     for (const { label, canResolve } of result.controls) {
@@ -79,17 +82,31 @@ export async function collect(tabId: number, sourceUrl: string) {
         target: { tabId, frameIds: [frameId] },
         world: 'MAIN',
         func: scanPageLinks,
-        args: [null, { labels, frameUrl }],
+        args: [null, { labels, frameUrl }, true],
       });
-      return frame?.result?.candidates.filter(({ label }) => labels.includes(label)) ?? [];
+      return (frame?.result?.candidates ?? []).filter(({ label }) => labels.includes(label))
+        .map((candidate) => ({ ...candidate, documentId: frame.documentId }));
     } catch {
       return [];
     }
   }))).flat();
-  const candidates = orderLinks([...resolved, ...direct]);
+  const detected = [...resolved, ...direct].map((candidate) => ({
+    ...candidate,
+    url: cleanDetectedUrl(candidate.url),
+  }));
+  const targets = new Map<string, SourceTarget[]>();
+  for (const { url, sourceId, documentId } of detected) {
+    if (!sourceId) continue;
+    const locations = targets.get(url) ?? [];
+    locations.push({ sourceId, documentId });
+    targets.set(url, locations);
+  }
+  const candidates = orderLinks(detected);
   const available = new Set(candidates.map(({ label }) => title(label)));
   return {
     candidates,
+    documentId: top.documentId,
+    targets,
     controls: [...controlFrames.keys()].filter((label) => !available.has(title(label))),
     origins: [...new Set([...unresolved.values()].map(framePattern).filter((value): value is string => Boolean(value)))],
   };

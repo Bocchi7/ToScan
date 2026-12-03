@@ -3,6 +3,7 @@ export interface LinkCandidate {
   label: string;
   domain: string;
   score: number;
+  sourceId?: string;
 }
 
 export interface ScriptLink {
@@ -30,6 +31,7 @@ export function orderLinks(candidates: LinkCandidate[]) {
 export function scanPageLinks(
   allowedFrames?: string[] | null,
   resolve?: { labels: string[]; frameUrl: string } | null,
+  trackSources = false,
 ): ScanResult | null {
   function framePath(view: Window | null) {
     const path: number[] = [];
@@ -87,14 +89,14 @@ export function scanPageLinks(
     const heading = previous && visible(previous) ? directText(previous) : '';
     const title = tidy(frame.title || frame.getAttribute('aria-label') || heading);
     if (documentName(title, true)) {
-      add(url, frame.baseURI, title);
+      add(url, frame, title);
       return;
     }
     const filename = new URL(url).pathname.split('/').at(-1) ?? '';
     if (/privacy[-_]?policy(?:\.[a-z]+)?$/iu.test(filename)) {
-      add(url, frame.baseURI, '隐私政策');
+      add(url, frame, '隐私政策');
     } else if (/(?:user[-_]?agreement|terms[-_]?of[-_]?(?:service|use))(?:\.[a-z]+)?$/iu.test(filename)) {
-      add(url, frame.baseURI, '用户协议');
+      add(url, frame, '用户协议');
     }
   }
 
@@ -124,17 +126,30 @@ export function scanPageLinks(
     return Array.from(range.getClientRects()).some(({ width, height }) => width > 0 && height > 0);
   }
 
-  function add(address: string, base: string, label: string, auxiliary = '') {
+  function add(address: string, element: Element, label: string, auxiliary = '', source: Element = element) {
     try {
-      const url = new URL(address, base);
+      const url = new URL(address, element.baseURI);
       if ((url.protocol !== 'http:' && url.protocol !== 'https:') || url.username || url.password) return;
       let path = url.pathname + url.hash;
       try { path = decodeURIComponent(path); } catch { /* A malformed escape can still be part of a valid URL. */ }
       const privacyRights = /^(?:(?:你的|您的)?隐私选择|(?:你的|您的)?隱私選擇|(?:your )?privacy choices)$/iu;
       const score = (documentName(label, true) || privacyRights.test(label) ? 4 : 0) + (documentName(auxiliary, true) ? 3 : 0) +
         (!nonDocumentAction.test(label) && documentPath.test(path) ? 2 : 0);
-      if (score) candidates.push({ url: url.href, domain: url.host, label: label || url.href, score });
+      if (score) candidates.push({
+        url: url.href, domain: url.host, label: label || url.href, score,
+        sourceId: resolve ? undefined : markSource(source),
+      });
     } catch { /* The rendered value did not contain a supported URL. */ }
+  }
+
+  function markSource(element: Element) {
+    if (!trackSources) return;
+    const attribute = 'data-toscan-source';
+    const existing = element.getAttribute(attribute);
+    if (existing && /^\d+(?:-\d+){3}$/u.test(existing)) return existing;
+    const id = crypto.getRandomValues(new Uint32Array(4)).join('-');
+    element.setAttribute(attribute, id);
+    return id;
   }
 
   function labels(element: Element) {
@@ -230,11 +245,13 @@ export function scanPageLinks(
         const direct = semantic ? '' : directText(element);
         if (!semantic && (!documentName(direct, false) || element.closest(controlSelector) ||
           element.ownerDocument.defaultView?.getComputedStyle(element).cursor !== 'pointer')) continue;
+        let source = element;
         if (element.matches('area')) {
           const map = element.closest('map[name]');
           const image = map && Array.from(root.querySelectorAll('img[usemap]')).find((item) =>
             item.getAttribute('usemap') === '#' + map.getAttribute('name') && visible(item));
           if (!image) continue;
+          source = image;
         } else if (!visible(element)) continue;
 
         const { text, auxiliary } = labels(element);
@@ -243,7 +260,7 @@ export function scanPageLinks(
         const href = (element.getAttribute('href') ?? element.getAttributeNS('http://www.w3.org/1999/xlink', 'href') ??
           (link ? element.getAttribute('data-href') ?? element.getAttribute('data-url') ?? element.getAttribute('data-link') : null))?.trim();
         if (link && href && href !== '#' && !/^javascript:/iu.test(href)) {
-          add(href, element.baseURI, direct || text || auxiliary, auxiliary);
+          add(href, element, direct || text || auxiliary, auxiliary, source);
         } else if (documentName(direct || text, link) || documentName(auxiliary, link)) {
           const containsLink = element.querySelector('a[href], [role~="link"]');
           if (!containsLink && !element.matches(':disabled, [aria-disabled="true"]')) {
@@ -265,10 +282,11 @@ export function scanPageLinks(
       const walker = doc.createTreeWalker(root, NodeFilter.SHOW_TEXT);
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
         const value = node.nodeValue ?? '';
-        if (!/https?:\/\//iu.test(value) || node.parentElement?.closest('a[href]') || !visibleText(node)) continue;
+        const parent = node.parentElement;
+        if (!parent || !/https?:\/\//iu.test(value) || parent.closest('a[href]') || !visibleText(node)) continue;
         for (const match of value.matchAll(textUrl)) {
           const address = match[0].replace(/[.,;!?]+$/u, '');
-          add(address, doc.baseURI, address);
+          add(address, parent, address);
         }
       }
     }
@@ -279,7 +297,7 @@ export function scanPageLinks(
     const target = elements.length === 1 ? elements[0] : null;
     let url: string | undefined;
     if (target && requested.has(label)) url = captureTarget(target);
-    if (url) candidates.push({ url, label, domain: new URL(url).host, score: 10 });
+    if (url && target) candidates.push({ url, label, domain: new URL(url).host, score: 10, sourceId: markSource(target) });
     else unresolved.push(target ? { label, canResolve: true } : { label });
   }
   return { framePath: scope, candidates, controls: unresolved, frames: [...frames].map(([path, url]) => ({ path, url })) };

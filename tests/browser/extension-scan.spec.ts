@@ -1,5 +1,58 @@
 import { expect, test } from '@playwright/test';
+import { cleanDetectedUrl } from '../../extension/src/clean-url.ts';
+import { highlightSources } from '../../extension/src/highlight.ts';
 import { orderLinks, scanPageLinks } from '../../extension/src/scan.ts';
+
+test('cleans detected URLs before deduplication and preserves document and signature parameters', () => {
+  const clean = 'https://example.net/policy?id=A%20B&lang=zh&version=2&id=3#section?utm_source=inside';
+  const tracked = clean.replace('?id=', '?%75tm_source=feed&id=').replace('&id=3', '&spm=1&pvareaid=2&icid=3&_1795668282874&cache_ttl=300&id=3');
+  const signed = 'https://example.net/policy?utm_source=feed&X-Amz-Signature=signed#section';
+  const opaque = 'https://example.net/readtemplate?name=app_intro.html&to=privacy&_=document#/agreement/appPolicy';
+
+  expect(cleanDetectedUrl(tracked)).toBe(clean);
+  expect(cleanDetectedUrl(signed)).toBe(signed);
+  expect(cleanDetectedUrl(opaque)).toBe(opaque);
+  expect(cleanDetectedUrl('https://example.net/policy?utm_source=home#intro')).toBe('https://example.net/policy#intro');
+  const candidates = [clean, tracked].map((url) => ({ url: cleanDetectedUrl(url), label: '隐私政策', domain: 'example.net', score: 1 }));
+  expect(orderLinks(candidates)).toHaveLength(1);
+});
+
+test('highlights all sources of a cleaned URL and restores their original appearance on deselection', async ({ page }) => {
+  await page.goto('/');
+  const sources = await page.evaluate((scanSource) => {
+    document.body.innerHTML = `
+      <a id="first" href="/privacy?utm_source=first" style="outline: 1px dotted blue">隐私政策</a>
+      <a id="duplicate" href="/privacy?utm_source=footer" style="display:contents">隐私政策</a>
+      <span id="script" style="cursor:pointer">《用户协议》</span>`;
+    document.getElementById('script')?.addEventListener('click', () => window.open('/terms'));
+    const scan: typeof scanPageLinks = (0, eval)('(' + scanSource + ')');
+    return [
+      ...scan(null, null, true)!.candidates,
+      ...scan(null, { labels: ['《用户协议》'], frameUrl: location.href }, true)!.candidates,
+    ];
+  }, scanPageLinks.toString());
+  const privacy = sources.filter(({ url, sourceId }) => sourceId && new URL(cleanDetectedUrl(url)).pathname === '/privacy');
+  const script = sources.find(({ url }) => new URL(url).pathname === '/terms');
+  expect(privacy).toHaveLength(2);
+  expect(script?.sourceId).toBeTruthy();
+
+  const apply = (ids: string[], revision: number) => page.evaluate(({ source, ids, revision }) => {
+    const highlight: typeof highlightSources = (0, eval)('(' + source + ')');
+    highlight(ids, revision, null);
+  }, { source: highlightSources.toString(), ids, revision });
+  const hasTextHighlight = () => page.evaluate(() => [...CSS.highlights.keys()].some((name) => name.startsWith('toscan-selection-')));
+
+  await apply([...privacy.map(({ sourceId }) => sourceId!), script!.sourceId!], 1);
+  await expect(page.locator('#first')).toHaveCSS('outline-style', 'solid');
+  await expect(page.locator('#script')).toHaveCSS('outline-style', 'solid');
+  expect(await hasTextHighlight()).toBe(true);
+
+  await apply([script!.sourceId!], 3);
+  await apply(privacy.map(({ sourceId }) => sourceId!), 2);
+  await expect(page.locator('#first')).toHaveCSS('outline-style', 'dotted');
+  await expect(page.locator('#script')).toHaveCSS('outline-style', 'solid');
+  expect(await hasTextHighlight()).toBe(false);
+});
 
 test('scans relevant links and controls in the rendered page', async ({ page }) => {
   await page.goto('/');

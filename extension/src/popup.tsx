@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { buildImportUrl, parseWebUrl } from '../../src/link-import.ts';
 import { collect } from './collect.ts';
+import { highlightSelection, readPageSelection } from './highlight.ts';
 import './popup.css';
 
 declare const __TOSCAN_WEB_ORIGIN__: string;
@@ -10,7 +11,12 @@ declare const __TOSCAN_WEB_ORIGIN__: string;
 type ScanState =
   | { status: 'scanning' }
   | { status: 'unsupported' }
-  | { status: 'ready'; result: NonNullable<Awaited<ReturnType<typeof collect>>>; tabId: number };
+  | {
+    status: 'ready';
+    result: NonNullable<Awaited<ReturnType<typeof collect>>>;
+    tabId: number;
+    documents: string[];
+  };
 
 function Popup() {
   const [scan, setScan] = useState<ScanState>({ status: 'scanning' });
@@ -37,14 +43,31 @@ function Popup() {
         return;
       }
       const urls = new Set(result.candidates.map((item) => item.url));
-      setSelected((current) => current.filter((url) => urls.has(url)));
-      setScan({ status: 'ready', result, tabId: tab.id });
+      const previous = await readPageSelection(tab.id, result.documentId);
+      const selection = previous.urls.filter((url) => urls.has(url));
+      const documents = [...new Set([
+        ...previous.documentIds,
+        ...[...result.targets.values()].flatMap((targets) => targets.map(({ documentId }) => documentId)),
+      ])];
+      if (previous.urls.length) {
+        await highlightSelection(tab.id, result.documentId, selection, result.targets, documents);
+      }
+      setSelected(selection);
+      setScan({ status: 'ready', result, tabId: tab.id, documents });
     } catch {
       setScan({ status: 'unsupported' });
     }
   }
 
   useEffect(() => { void rescan(); }, []);
+
+  function select(url: string, checked: boolean) {
+    if (scan.status !== 'ready') return;
+    const next = checked ? [...selected, url] : selected.filter((item) => item !== url);
+    setSelected(next);
+    setFailed(false);
+    void highlightSelection(scan.tabId, scan.result.documentId, next, scan.result.targets, scan.documents);
+  }
 
   async function scanFrames(origin: string, tabId: number) {
     try {
@@ -90,14 +113,12 @@ function Popup() {
     {visibleCandidates.length > 0 && <ul className="link-list" aria-label="协议链接">
       {visibleCandidates.map((item) => <li key={item.url}>
         <label>
-          <input type="checkbox" checked={selected.includes(item.url)} disabled={opening} onChange={(event) => {
-            const checked = event.target.checked;
-            setSelected((current) => checked ? [...current, item.url] : current.filter((url) => url !== item.url));
-            setFailed(false);
-          }} />
+          <input type="checkbox" checked={selected.includes(item.url)} disabled={opening}
+            onChange={(event) => select(item.url, event.target.checked)} />
           <Link2 size={16} aria-hidden="true" />
-          <span><strong>{item.label}</strong><small className="link-address" dir="ltr">{item.url}</small></span>
+          <strong>{item.label}</strong>
         </label>
+        <a className="link-address" dir="ltr" href={item.url} target="_blank" rel="noopener noreferrer">{item.url}</a>
       </li>)}
     </ul>}
     {controls.length > 0 && <details className="scan-details" open={!candidates.length || undefined}>
