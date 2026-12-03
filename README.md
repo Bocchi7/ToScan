@@ -36,14 +36,16 @@ npm run build:extension
 
 ## 验证
 
-`npm test` 验证 Fastify 路由，`npm run build` 检查类型并构建网页。首次运行浏览器测试前用 `npx playwright install chromium` 安装测试浏览器，再执行 `npm run test:browser`，覆盖多链接导入、引用切换、超时重试、恢复与清除，以及窄屏布局。
+`npm test` 使用模拟服务和模拟模型验证 Fastify 路由及分析模块，`npm run build` 检查类型并构建网页。首次运行浏览器测试前用 `npx playwright install chromium` 安装测试浏览器，再执行 `npm run test:browser`，覆盖多链接导入、引用切换、超时重试、恢复与清除，以及窄屏布局。
 
 ## 开发入口
 
 | 负责人 | 入口 |
 | --- | --- |
 | Alice | `web/src/` 和 `extension/` 包含网页及扩展入口，`src/contracts.ts` 提供共享 HTTP 类型。 |
-| Bob | `src/analysis/contracts.ts` 提供 `Analyze`、材料和补查工具类型。 |
+| Bob | [分析模块说明](src/analysis/README.md)：模型配置、独立运行和后端接入。共享类型见 [analysis/contracts.ts](src/analysis/contracts.ts)。 |
 | Carol | `src/server/analysis-service.ts` 提供 `AnalysisService`，通过 `buildApp` 注入。`config/default.json` 集中存放开发配置和各项限制。 |
 
-当前启动入口使用占位服务，分析路由返回 `501 NOT_IMPLEMENTED`。配置中的分析、读取和会话上限供后续服务实现消费。
+当前启动入口使用占位服务，分析路由返回 `501 NOT_IMPLEMENTED`。配置中 `limits` 的分析、读取和会话上限供后续服务实现消费。
+
+分析模块已支持通过 `readRelated` 多轮补查材料并生成 `DraftAnswer`，格式校验失败时最多修复一次。后端通过 `createAnalyze(model)` 接入；原文核验、会话保存和 HTTP 响应由服务层负责。具体用法见[分析模块说明](src/analysis/README.md)。
