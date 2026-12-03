@@ -4,14 +4,14 @@
 
 ## 本地运行
 
-使用 Node.js 24 或更新版本。
+安装 Node.js 24 或更新版本。在仓库根目录复制 `.env.example` 为 `.env`，填写 `TOSCAN_MODEL_API_KEY`（或在服务端设置 `DEEPSEEK_API_KEY`）。当前模型适配器支持 `deepseek-flash`。仅在本机配置密钥，不将其放入扩展、网页或 Git。真实分析会调用模型服务并产生相应费用。
 
 ```sh
 npm ci
 npm run dev
 ```
 
-终端会显示 Vite 网页地址。网页通过 Vite 代理访问 `/api`，可用 `/api/health` 检查接线。可选的 `VITE_TOSCAN_FEEDBACK_URL` 设为反馈表地址，网页在页眉显示反馈入口。
+打开终端显示的 Vite 网页地址。粘贴公开协议链接，输入问题，点击“同意并分析”。点击回答中的引用可以回查当次读取的原文段落，也可继续追问或清除对话。网页通过 Vite 代理访问 `/api`，可用 `/api/health` 检查接线。可选的 `VITE_TOSCAN_FEEDBACK_URL` 设为反馈表地址，网页在页眉显示反馈入口。
 
 ## 网页模拟联调
 
@@ -23,10 +23,10 @@ npm run dev:mock -- --port 5174 --strictPort
 
 ## 打包扩展
 
-在 PowerShell 中设置目标网页地址后构建。联调包指向本机 Vite，内测包指向实际 HTTPS 站点。
+在 PowerShell 中设置目标网页地址后构建。将下面的网页地址换成终端实际显示的 Vite 地址。内测包填写部署站点地址。
 
 ```powershell
-$env:VITE_TOSCAN_WEB_URL = 'http://localhost:5174'
+$env:VITE_TOSCAN_WEB_URL = 'http://localhost:5173'
 npm run build:extension
 ```
 
@@ -46,6 +46,20 @@ npm run build:extension
 | Bob | [分析模块说明](src/analysis/README.md)：模型配置、独立运行和后端接入。共享类型见 [analysis/contracts.ts](src/analysis/contracts.ts)。 |
 | Carol | `src/server/analysis-service.ts` 提供 `AnalysisService`，通过 `buildApp` 注入。`config/default.json` 集中存放开发配置和各项限制。 |
 
-当前启动入口使用占位服务，分析路由返回 `501 NOT_IMPLEMENTED`。配置中 `limits` 的分析、读取和会话上限供后续服务实现消费。
+真实 API 调用现有分析模块生成答案草稿。服务读取公开 HTML 或纯文本，为正文段落和关联链接编号，并为模型执行受限的 `readRelated` 补查。每项判断的全部引文须能在指定快照段落中逐字找到；有错误引文的判断会被移除，并显示待确认项。引文能回查并不能单独证明模型对条款的解释准确，用户可对照上下文判断。
 
-分析模块已支持通过 `readRelated` 多轮补查材料并生成 `DraftAnswer`，格式校验失败时最多修复一次。后端通过 `createAnalyze(model)` 接入；原文核验、会话保存和 HTTP 响应由服务层负责。具体用法见[分析模块说明](src/analysis/README.md)。
+本版本支持服务端能直接读取的正文。需要登录、完全依赖 JavaScript 才出现正文、读取失败或超过额度时，页面会显示相应材料缺口。用户同意后才处理首问或追问。快照和对话保存在当前服务进程内，由浏览器会话隔离；默认闲置一小时后清除，也可主动删除。清除影响本服务保存的数据，托管模型的数据处理遵循其服务规则。
+
+## 复现原创插画授权样例
+
+无需模型密钥即可在安装依赖后运行下列验收。样例协议为小组自编，模型返回预设工具调用与回答。测试运行真实的分析循环、服务端补查、引用核验和会话逻辑。
+
+```sh
+node --test src/server/session-service.test.ts src/server/integration.test.ts
+```
+
+- 材料齐全时，首问只提供服务条款。模型经 `readRelated` 获得内容授权规则，答案分别引用站内展示许可与“用于付费广告须另行授权”的段落。
+- 关联材料读取失败时，保留服务条款支持的展示许可，广告用途列为待确认。
+- HTTP 测试检查首次提交返回 201、会话持有人可以回查原文、无会话不能回查，以及删除后原快照失效。
+
+正式录制时，用普通启动方式提交可公开访问的协议。独立的 `dev:mock` 网页及上述自编样例应按实际使用情况标注。

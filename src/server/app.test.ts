@@ -56,6 +56,7 @@ test('the analysis routes delegate to an injected service', async (context) => {
   const app = buildApp({ analysisService: service, secureCookies: true });
   context.after(() => app.close());
 
+  assert.deepEqual((await app.inject('/api/health')).json(), { status: 'ok' });
   const create = await app.inject({ method: 'POST', url: '/api/analyses', payload: createRequest });
   assert.equal(create.statusCode, 201);
   assert.deepEqual(create.json(), answer);
@@ -77,17 +78,4 @@ test('the analysis routes delegate to an injected service', async (context) => {
   const deletion = await app.inject({ method: 'DELETE', url: analysisUrl, cookies });
   assert.equal(deletion.statusCode, 204);
   assert.equal(deletion.body, '');
-});
-
-test('the default app exposes health and marks analysis as unimplemented', async (context) => {
-  const app = buildApp();
-  context.after(() => app.close());
-
-  const health = await app.inject('/api/health');
-  assert.equal(health.statusCode, 200);
-  assert.deepEqual(health.json(), { status: 'ok' });
-
-  const analysis = await app.inject({ method: 'POST', url: '/api/analyses', payload: createRequest });
-  assert.equal(analysis.statusCode, 501);
-  assert.deepEqual(analysis.json(), { error: { code: 'NOT_IMPLEMENTED' } });
 });

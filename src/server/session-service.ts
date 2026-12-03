@@ -1,0 +1,138 @@
+import { randomUUID } from 'node:crypto';
+import config from '../../config/default.json' with { type: 'json' };
+import type { Analyze } from '../analysis/contracts.ts';
+import { AnalysisError } from '../analysis/errors.ts';
+import type { ErrorResponse } from '../contracts.ts';
+import { parseWebUrl } from '../link-import.ts';
+import type { AnalysisService, ServiceResult } from './analysis-service.ts';
+import { analyzeTurn, type Conversation } from './analysis-turn.ts';
+import type { PageReader } from './page-reader.ts';
+
+type Limits = typeof config.limits;
+interface Session {
+  records: Map<string, Conversation>;
+  expiry: number;
+  timer?: NodeJS.Timeout;
+}
+const fail = (code: ErrorResponse['error']['code']) => ({ ok: false as const, code });
+const ok = <T>(value: T) => ({ ok: true as const, value });
+
+function validate(body: unknown, first: boolean, limits: Limits) {
+  if (!body || typeof body !== 'object') return;
+  const fields = body as Record<string, unknown>;
+  if (fields.consentToModel !== true || typeof fields.question !== 'string') return;
+  const question = fields.question.trim();
+  if (!question || fields.question.length > limits.maxQuestionLength) return;
+  const raw = first ? fields.urls : fields.additionalUrls === undefined ? [] : fields.additionalUrls;
+  if (!Array.isArray(raw) || raw.length > (first ? limits.maxInitialUrls : limits.maxAdditionalUrls) ||
+      (first && !raw.length)) return;
+  const urls = new Set<string>();
+  for (const value of raw) {
+    if (typeof value !== 'string' || value.length > limits.maxUrlLength) return;
+    const url = parseWebUrl(value);
+    if (!url || url.href.length > limits.maxUrlLength) return;
+    urls.add(url.href);
+  }
+  return { question, urls: [...urls] };
+}
+
+export function createService(analyze: Analyze, read: PageReader, limits = config.limits): AnalysisService & { close(): void } {
+  const sessions = new Map<string, Session>();
+  const active = new Set<AbortController>();
+  const abortRecord = (record: Conversation) => record.pending?.abort(new Error('Record removed'));
+  function expire(id: string, session: Session) {
+    clearTimeout(session.timer);
+    session.records.forEach(abortRecord);
+    session.records.clear();
+    sessions.delete(id);
+  }
+  function touch(id: string, session: Session) {
+    clearTimeout(session.timer);
+    session.expiry = Date.now() + limits.sessionIdleTimeoutMs;
+    session.timer = setTimeout(() => expire(id, session), limits.sessionIdleTimeoutMs);
+    session.timer.unref();
+  }
+  function find(id?: string) {
+    const session = id && sessions.get(id);
+    if (!session) return;
+    if (Date.now() >= session.expiry) { expire(id!, session); return; }
+    return session;
+  }
+  function owned(id: string, sid?: string) {
+    const session = find(sid);
+    const record = session?.records.get(id);
+    if (record) touch(sid!, session!);
+    return record;
+  }
+  async function run(record: Conversation, request: { question: string; urls: string[] }) {
+    if (record.pending) return fail('ANALYSIS_BUSY');
+    const controller = new AbortController();
+    record.pending = controller;
+    active.add(controller);
+    const timeout = setTimeout(() => controller.abort(new DOMException('Analysis timeout', 'TimeoutError')), limits.analysisTimeoutMs);
+    const { signal } = controller;
+    let onAbort: () => void = () => {};
+    const aborted = new Promise<never>((_, reject) => {
+      onAbort = () => reject(signal.reason);
+      signal.addEventListener('abort', onAbort, { once: true });
+    });
+    try {
+      const result = await Promise.race([aborted, analyzeTurn(record, request.question, request.urls, signal, analyze, read, limits)]);
+      signal.throwIfAborted();
+      record.materials = result.materials;
+      record.byUrl = result.byUrl;
+      record.history = [...record.history, { question: request.question, answer: result.answer }];
+      return ok(result.answer);
+    } catch (error) {
+      if (signal.aborted) return fail(signal.reason?.name === 'TimeoutError' ? 'ANALYSIS_TIMEOUT' : 'NOT_FOUND');
+      if (error instanceof AnalysisError && error.code === 'MODEL_TIMEOUT') return fail('ANALYSIS_TIMEOUT');
+      if (error instanceof AnalysisError && error.code === 'INPUT_TOO_LONG') return fail('INVALID_INPUT');
+      return fail('ANALYSIS_FAILED');
+    } finally {
+      signal.removeEventListener('abort', onAbort);
+      clearTimeout(timeout);
+      active.delete(controller);
+      record.pending = undefined;
+    }
+  }
+
+  return {
+    async create(body, sid) {
+      const request = validate(body, true, limits);
+      if (!request) return fail('INVALID_INPUT');
+      const record: Conversation = { id: randomUUID(), history: [], materials: new Map(), byUrl: new Map() };
+      const result = await run(record, request);
+      if (!result.ok) return result;
+      const existing = find(sid);
+      const id = existing ? sid! : randomUUID();
+      const session = existing ?? { records: new Map<string, Conversation>(), expiry: 0 };
+      session.records.set(record.id, record);
+      sessions.set(id, session);
+      touch(id, session);
+      return ok({ answer: result.value, sessionId: existing ? undefined : id });
+    },
+    async followUp(id, body, sid) {
+      const record = owned(id, sid);
+      if (!record) return fail('NOT_FOUND');
+      const request = validate(body, false, limits);
+      return request ? run(record, request) : fail('INVALID_INPUT');
+    },
+    async getDocument(id, doc, sid) {
+      const value = owned(id, sid)?.materials.get(doc)?.document;
+      return value ? ok(value) : fail('NOT_FOUND');
+    },
+    async delete(id, sid): Promise<ServiceResult<void>> {
+      const record = owned(id, sid);
+      if (!record) return fail('NOT_FOUND');
+      abortRecord(record);
+      const session = sessions.get(sid!)!;
+      session.records.delete(id);
+      if (!session.records.size) expire(sid!, session);
+      return ok(undefined);
+    },
+    close() {
+      for (const controller of active) controller.abort(new Error('Service closed'));
+      for (const [id, session] of sessions) expire(id, session);
+    },
+  };
+}

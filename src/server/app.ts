@@ -10,20 +10,9 @@ const errorStatus = {
   INVALID_INPUT: 400,
   NOT_FOUND: 404,
   ANALYSIS_BUSY: 409,
-  NOT_IMPLEMENTED: 501,
   ANALYSIS_FAILED: 502,
   ANALYSIS_TIMEOUT: 504,
 } as const;
-
-const unavailable = (): Promise<ServiceResult<never>> =>
-  Promise.resolve({ ok: false, code: 'NOT_IMPLEMENTED' });
-
-const placeholderService: AnalysisService = {
-  create: unavailable,
-  followUp: unavailable,
-  getDocument: unavailable,
-  delete: unavailable,
-};
 
 function sendResult<T>(reply: FastifyReply, result: ServiceResult<T>, status: number) {
   if (result.ok) return reply.code(status).send(result.value);
@@ -31,7 +20,7 @@ function sendResult<T>(reply: FastifyReply, result: ServiceResult<T>, status: nu
 }
 
 interface AppOptions {
-  analysisService?: AnalysisService;
+  analysisService: AnalysisService;
   secureCookies?: boolean;
 }
 
@@ -43,7 +32,7 @@ interface DocumentParams extends AnalysisParams {
   documentId: string;
 }
 
-export function buildApp({ analysisService = placeholderService, secureCookies = false }: AppOptions = {}) {
+export function buildApp({ analysisService, secureCookies = false }: AppOptions) {
   const app = Fastify();
   app.register(cookie);
 

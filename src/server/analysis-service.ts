@@ -2,7 +2,7 @@ import type {
   AnswerResponse, CreateAnalysisRequest, DocumentSnapshot, ErrorResponse, FollowUpRequest,
 } from '../contracts.ts';
 
-type ServiceErrorCode = ErrorResponse['error']['code'] | 'NOT_IMPLEMENTED';
+type ServiceErrorCode = ErrorResponse['error']['code'];
 
 export type ServiceResult<T> = { ok: true; value: T } | { ok: false; code: ServiceErrorCode };
 
