@@ -1,6 +1,6 @@
 # ToScan
 
-设计见[整体架构](architecture.md)、[分工与接口规格](interface-spec.md)和[Alice 的网页与扩展方案](alice-design.md)。
+ToScan 帮你在使用服务或上传作品前读懂用户协议。粘贴协议链接，或用浏览器扩展勾选协议，然后提一个具体问题，例如“上传原创插画后，平台可以把它用于付费广告吗？”你可以点开回答引用的条款，核对适用条件，再决定是否上传。
 
 ## 本地运行
 
@@ -40,6 +40,8 @@ npm run build:extension
 
 ## 开发入口
 
+设计见[整体架构](architecture.md)、[分工与接口规格](interface-spec.md)和[Alice 的网页与扩展方案](alice-design.md)。
+
 | 负责人 | 入口 |
 | --- | --- |
 | Alice | `web/src/` 和 `extension/` 包含网页及扩展入口，`src/contracts.ts` 提供共享 HTTP 类型。 |
@@ -61,5 +63,3 @@ node --test src/server/session-service.test.ts src/server/integration.test.ts
 - 材料齐全时，首问只提供服务条款。模型经 `readRelated` 获得内容授权规则，答案分别引用站内展示许可与“用于付费广告须另行授权”的段落。
 - 关联材料读取失败时，保留服务条款支持的展示许可，广告用途列为待确认。
 - HTTP 测试检查首次提交返回 201、会话持有人可以回查原文、无会话不能回查，以及删除后原快照失效。
-
-正式录制时，用普通启动方式提交可公开访问的协议。独立的 `dev:mock` 网页及上述自编样例应按实际使用情况标注。
