@@ -21,6 +21,23 @@ test('a long browser snapshot keeps the question-relevant original paragraph IDs
   assert.equal(material.document.paragraphs.length, 100);
 });
 
+test('two server-read policies share the prompt budget and keep both complete snapshots', () => {
+  const materials = ['d1', 'd2'].map(id => ({
+    document: { id, title: id, url: 'https://example.org/' + id,
+      paragraphs: Array.from({ length: 100 }, (_, i) => ({ id: 'p' + i, section: null,
+        text: i === 99 ? 'Account privacy rights.' : 'General terms. '.repeat(30) })) },
+    candidates: [],
+  }));
+  const { user, system } = buildPrompt({ question: 'Account privacy?', history: [],
+    knownMaterials: [], seedResults: materials.map(material => ({ ok: true, material })) }, 60000);
+  const payload = JSON.parse(user);
+  assert.ok(system.length + user.length < 60000);
+  for (const doc of payload.materials) {
+    assert.ok(doc.document.paragraphs.some((p: { id: string }) => p.id === 'p99'));
+  }
+  assert.deepEqual(materials.map(m => m.document.paragraphs.length), [100, 100]);
+});
+
 function answer(content: string): ModelResult {
   return { type: 'answer', message: { role: 'assistant', content } };
 }

@@ -36,6 +36,18 @@ export function AnswerView({ turn, index, onCitation, onSource }: {
   const { input, answer } = turn;
   const citations = new Map(answer.citations.map((citation, index) => [citation.id, { citation, index }]));
   const sources = new Map(answer.sources.map((source) => [source.id, source]));
+  const direct = answer.findings.find(finding => /^简答[：:]/u.test(finding.text));
+  const lead = direct ?? answer.findings.find(finding => finding.section === 'impact') ?? answer.findings[0];
+  function findingContent(finding: typeof answer.findings[number]) {
+    return <>{finding.text.replace(/^简答[：:]\s*/u, '')}{finding.citationIds.map(id => {
+      const evidence = citations.get(id);
+      if (!evidence) return null;
+      const { citation, index } = evidence;
+      const source = sources.get(citation.documentId);
+      return <button className="citation" type="button" key={id} onClick={() => onCitation(citation)}
+        aria-label={'查看引文 ' + (index + 1) + (source ? '：' + source.title : '')}>{index + 1}</button>;
+    })}</>;
+  }
 
   return <article className="turn" id={'turn-' + index}>
     <header className="turn-question">
@@ -47,24 +59,16 @@ export function AnswerView({ turn, index, onCitation, onSource }: {
       </details>}
     </header>
     <div className="answer">
-      <h3 className="major-label"><FileText size={17} aria-hidden="true" />分析结果</h3>
+      <h3 className="major-label"><FileText size={17} aria-hidden="true" />{lead && !direct ? '协议要点' : '简答'}</h3>
+      {lead && <p className="answer-lead">{findingContent(lead)}</p>}
       {!answer.findings.length && <p className="muted">当前材料不足以给出结论。</p>}
-      {sections.map(([section, label]) => {
-        const findings = answer.findings.filter((finding) => finding.section === section);
+      {answer.findings.length > 1 && <details className="answer-details"><summary>查看详细分析</summary>{sections.map(([section, label]) => {
+        const findings = answer.findings.filter((finding) => finding !== lead && finding.section === section);
         return findings.length > 0 && <section className="finding-group" key={section}>
           <h4>{label}</h4>
-          <ul>{findings.map((finding, i) => <li key={i}>{finding.text}{finding.citationIds.map((id) => {
-            const evidence = citations.get(id);
-            if (!evidence) return null;
-            const { citation, index } = evidence;
-            const source = sources.get(citation.documentId);
-            return <button className="citation" type="button" key={id} onClick={() => onCitation(citation)}
-              aria-label={'查看引文 ' + (index + 1) + (source ? '：' + source.title : '')}>
-              {index + 1}
-            </button>;
-          })}</li>)}</ul>
+          <ul>{findings.map((finding, i) => <li key={i}>{findingContent(finding)}</li>)}</ul>
         </section>;
-      })}
+      })}</details>}
       {answer.gaps.length > 0 && <section className="gaps">
         <h4><CircleAlert size={16} aria-hidden="true" />待确认事项</h4>
         <ul>{answer.gaps.map((gap, index) => <li key={index}>

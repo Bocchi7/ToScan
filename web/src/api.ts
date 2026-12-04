@@ -23,20 +23,6 @@ function endpoint(id: string) {
   return '/api/analyses/' + encodeURIComponent(id);
 }
 
-async function request<T>(url: string, options?: RequestInit): Promise<T> {
-  const response = await fetch(url, { credentials: 'same-origin', ...options });
-  if (!response.ok) {
-    const body = await response.json().catch(() => null);
-    throw new RequestError(typeof body?.error?.code === 'string' ? body.error.code : String(response.status), Array.isArray(body?.error?.urls) ? body.error.urls : [], body?.error?.targets ?? {});
-  }
-  if (response.status === 204) return undefined as T;
-  return response.json();
-}
-
-function post<T>(url: string, value: unknown) {
-  return request<T>(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(value) });
-}
-
 function browserDocument(url: string, target?: string): Promise<BrowserDocument | null> {
   return new Promise(resolve => {
     const id = crypto.randomUUID();
@@ -56,28 +42,61 @@ function browserDocument(url: string, target?: string): Promise<BrowserDocument 
   });
 }
 
-async function submit(url: string, input: CreateAnalysisRequest | FollowUpRequest, selected: string[]) {
-  let allowed: string[] = [];
-  try { allowed = JSON.parse(document.documentElement.dataset.toscanBrowserRead ?? '[]'); } catch { /* No extension. */ }
-  const browserReadUrls = selected.map(u => new URL(u).href).filter(u => allowed.includes(u));
+function workspaceReadUrls(): string[] {
   try {
-    return await post<AnswerResponse>(url, browserReadUrls.length ? { ...input, browserReadUrls } : input);
-  } catch (error) {
-    if (!(error instanceof RequestError) || error.code !== 'BROWSER_READ_NEEDED') throw error;
-    const docs = await Promise.all(browserReadUrls.filter(u => error.urls.includes(u)).map(u => browserDocument(u, error.targets[u])));
-    let bytes = 0;
-    const browserDocuments = docs.filter((d): d is BrowserDocument => !!d &&
-      (bytes += new TextEncoder().encode(d.text).length) <= 512_000);
-    return post<AnswerResponse>(url, { ...input, browserDocuments });
+    const urls = JSON.parse(document.documentElement.dataset.toscanBrowserRead ?? '[]');
+    return Array.isArray(urls) ? urls : [];
+  } catch {
+    return [];
   }
 }
 
-export const httpApi: AnalysisApi = {
-  create: (input) => submit('/api/analyses', input, input.urls),
-  followUp: (id, input) => submit(endpoint(id) + '/messages', input, input.additionalUrls ?? []),
-  document: (id, doc, signal) => request(endpoint(id) + '/documents/' + encodeURIComponent(doc), { signal }),
-  clear: (id) => request(endpoint(id), { method: 'DELETE' }),
+type DocumentReader = {
+  authorize(urls: string[]): Promise<string[]>;
+  read(url: string, target?: string): Promise<BrowserDocument | null>;
 };
+
+export function createHttpApi(origin = '', reader?: DocumentReader): AnalysisApi {
+  async function request<T>(url: string, options?: RequestInit): Promise<T> {
+    const response = await fetch(origin + url, { credentials: origin ? 'include' : 'same-origin', ...options });
+    if (!response.ok) {
+      const body = await response.json().catch(() => null);
+      throw new RequestError(typeof body?.error?.code === 'string' ? body.error.code : String(response.status), Array.isArray(body?.error?.urls) ? body.error.urls : [], body?.error?.targets ?? {});
+    }
+    if (response.status === 204) return undefined as T;
+    return response.json();
+  }
+
+  function post<T>(url: string, value: unknown) {
+    return request<T>(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(value) });
+  }
+
+  async function submit(url: string, input: CreateAnalysisRequest | FollowUpRequest, selected: string[]) {
+    const allowed = reader ? await reader.authorize(selected) : workspaceReadUrls();
+    const browserReadUrls = selected.map(u => new URL(u).href).filter(u => allowed.includes(u));
+    try {
+      return await post<AnswerResponse>(url, browserReadUrls.length ? { ...input, browserReadUrls } : input);
+    } catch (error) {
+      if (!(error instanceof RequestError) || error.code !== 'BROWSER_READ_NEEDED') throw error;
+      const read = reader?.read ?? browserDocument;
+      const requested = browserReadUrls.filter(url => error.urls.includes(url));
+      const docs = await Promise.all(requested.map(url => read(url, error.targets[url]).catch(() => null)));
+      let bytes = 0;
+      const browserDocuments = docs.filter((d): d is BrowserDocument => !!d &&
+        (bytes += new TextEncoder().encode(d.text).length) <= 512_000);
+      return post<AnswerResponse>(url, { ...input, browserDocuments });
+    }
+  }
+
+  return {
+    create: (input) => submit('/api/analyses', input, input.urls),
+    followUp: (id, input) => submit(endpoint(id) + '/messages', input, input.additionalUrls ?? []),
+    document: (id, doc, signal) => request(endpoint(id) + '/documents/' + encodeURIComponent(doc), { signal }),
+    clear: (id) => request(endpoint(id), { method: 'DELETE' }),
+  };
+}
+
+export const httpApi = createHttpApi();
 
 const messages: Record<string, string> = {
   INVALID_INPUT: '提交内容有误或超出服务限制，请调整链接或问题后重试。',

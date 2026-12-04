@@ -15,7 +15,7 @@ async function start(page: Page) {
   await page.goto(importAddress([terms, policy]));
   await page.getByLabel('你的问题').fill(question);
   await page.getByRole('button', { name: '同意并分析', exact: true }).click();
-  await expect(page.getByRole('heading', { name: '分析结果' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^(简答|协议要点)$/ })).toBeVisible();
 }
 
 test('desktop imports multiple links and switches evidence across documents', async ({ page }, info) => {
@@ -23,7 +23,7 @@ test('desktop imports multiple links and switches evidence across documents', as
   await expect(page).toHaveURL('/');
   await expect(page.getByLabel('协议链接 1', { exact: true })).toHaveValue(terms);
   await expect(page.getByLabel('协议链接 2', { exact: true })).toHaveValue(policy);
-  await expect(page.getByRole('heading', { name: '分析结果' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: /^(简答|协议要点)$/ })).toHaveCount(0);
   await page.getByRole('button', { name: '添加链接' }).click();
   await page.getByLabel('协议链接 3', { exact: true }).fill('bad-url');
   await page.getByLabel('你的问题').fill(question);
@@ -38,6 +38,7 @@ test('desktop imports multiple links and switches evidence across documents', as
   const first = page.getByRole('button', { name: '查看引文 1：服务条款' }).first();
   const second = page.getByRole('button', { name: '查看引文 2：内容授权规则' }).first();
   await second.click();
+  await page.getByText('查看详细分析', { exact: true }).click();
   await first.click();
   await second.click();
   await expect(page.locator('mark')).toHaveText('平台将作品用于付费广告，须另行取得创作者授权。');
@@ -63,7 +64,7 @@ test('timeout and rejected input preserve drafts, follow-up and reload restore t
   await expect(page.getByLabel('你的问题')).toHaveValue(question);
   await scenario.selectOption('complete');
   await page.getByRole('button', { name: '同意并分析', exact: true }).click();
-  await expect(page.getByRole('heading', { name: '分析结果' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^(简答|协议要点)$/ })).toBeVisible();
   await page.getByRole('button', { name: '查看引文 2：内容授权规则' }).first().click();
   await expect(page.locator('mark')).toContainText('付费广告');
   await scenario.selectOption('partial');
@@ -75,13 +76,13 @@ test('timeout and rejected input preserve drafts, follow-up and reload restore t
   await expect(page.locator('mark')).toContainText('付费广告');
   await page.getByLabel('你的问题').fill('待提交的追问');
   await page.reload();
-  await expect(page.getByRole('heading', { name: '分析结果' })).toHaveCount(2);
+  await expect(page.getByRole('heading', { name: /^(简答|协议要点)$/ })).toHaveCount(2);
   await expect(page.getByLabel('你的问题')).toHaveValue('待提交的追问');
   await scenario.selectOption('clear');
   page.once('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: '清除对话' }).click();
   await expect(page.getByRole('alert')).toContainText('请重试');
-  await expect(page.getByRole('heading', { name: '分析结果' })).toHaveCount(2);
+  await expect(page.getByRole('heading', { name: /^(简答|协议要点)$/ })).toHaveCount(2);
   await scenario.selectOption('complete');
   page.once('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: '清除对话' }).click();
@@ -99,7 +100,8 @@ test('mobile reveals the chosen document and can recover an expired conversation
   await expect(page.getByRole('button', { name: '原文', exact: true })).toHaveAttribute('aria-pressed', 'true');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
   await page.screenshot({ path: info.outputPath('mobile-evidence.png') });
-  await page.getByRole('button', { name: '问答', exact: true }).click();
+  await page.getByRole('button', { name: '写追问', exact: true }).click();
+  await expect(page.getByLabel('你的问题')).toBeFocused();
   await expect(page.getByRole('heading', { name: '继续追问' })).toBeVisible();
   await page.screenshot({ path: info.outputPath('mobile-chat.png') });
   await page.getByLabel('模拟场景').selectOption('expired');
@@ -110,7 +112,7 @@ test('mobile reveals the chosen document and can recover an expired conversation
   await expect(page.getByLabel('你的问题')).toHaveValue('还需要查哪些条款？');
   await page.getByRole('button', { name: '同意并重新分析' }).click();
   await expect(page.getByRole('heading', { name: '还需要查哪些条款？' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: '分析结果' })).toHaveCount(1);
+  await expect(page.getByRole('heading', { name: /^(简答|协议要点)$/ })).toHaveCount(1);
 });
 
 test('an empty first result opens the first available document after a follow-up', async ({ page }) => {

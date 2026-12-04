@@ -19,6 +19,7 @@ export default defineConfig(({ mode }) => {
     publicDir: false,
     plugins: [{ name: 'workspace-reader-manifest', generateBundle() {
       this.emitFile({ type: 'asset', fileName: 'manifest.json', source: JSON.stringify({ ...manifest,
+        host_permissions: [url.protocol + '//' + url.hostname + '/*'],
         background: { service_worker: 'reader-worker.js', type: 'module' },
         content_scripts: [{ matches: [url.protocol + '//' + url.hostname + '/*'], js: ['reader-bridge.js'] }],
       }, null, 2) });
@@ -29,6 +30,7 @@ export default defineConfig(({ mode }) => {
       outDir: fileURLToPath(new URL('./dist/extension', import.meta.url)),
       emptyOutDir: true,
       rollupOptions: { input: {
+        panel: fileURLToPath(new URL('./extension/panel.html', import.meta.url)),
         popup: fileURLToPath(new URL('./extension/popup.html', import.meta.url)),
         'reader-worker': fileURLToPath(new URL('./extension/src/reader-worker.ts', import.meta.url)),
         'reader-bridge': fileURLToPath(new URL('./extension/src/reader-bridge.ts', import.meta.url)),

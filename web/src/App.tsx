@@ -10,10 +10,11 @@ import { EvidencePane } from './EvidencePane.tsx';
 import { emptyDraft, emptyWorkspace, loadWorkspace, saveWorkspace, selectCitation } from './workspace.ts';
 import type { EvidenceSelection } from './workspace.ts';
 
-export function App({ api, mockControls, feedbackUrl }: {
-  api: AnalysisApi; mockControls?: React.ReactNode; feedbackUrl?: string;
+export function App({ api, mockControls, feedbackUrl, storageKey, linkPicker }: {
+  api: AnalysisApi; mockControls?: React.ReactNode; feedbackUrl?: string; storageKey?: string;
+  linkPicker?: (rows: string[], change: (rows: string[]) => void) => React.ReactNode;
 }) {
-  const [initial] = useState(loadWorkspace);
+  const [initial] = useState(() => loadWorkspace(storageKey));
   const [workspace, setWorkspace] = useState(initial.workspace);
   const [storageFailed, setStorageFailed] = useState(initial.storageFailed);
   const [pending, setPending] = useState<'submit' | 'clear' | null>(null);
@@ -39,11 +40,11 @@ export function App({ api, mockControls, feedbackUrl }: {
 
   useEffect(() => {
     try {
-      saveWorkspace(workspace);
+      saveWorkspace(workspace, storageKey);
     } catch {
       setStorageFailed(true);
     }
-  }, [workspace]);
+  }, [workspace, storageKey]);
 
   function updateRow(index: number, value: string) {
     setWorkspace((current) => ({ ...current, draft: { ...current.draft, rows: current.draft.rows.map((row, rowIndex) => rowIndex === index ? value : row) } }));
@@ -79,7 +80,10 @@ export function App({ api, mockControls, feedbackUrl }: {
     if (invalid.length || linkRequired || !question) {
       const form = event.currentTarget;
       const field = invalid.length ? 'url-' + invalid[0] : linkRequired ? 'url-0' : 'question';
-      (form.elements.namedItem(field) as HTMLElement | null)?.focus();
+      const target = linkRequired && linkPicker
+        ? form.querySelector<HTMLElement>('.picker input[type="checkbox"]') ?? form.querySelector<HTMLElement>('.picker button')
+        : form.elements.namedItem(field) as HTMLElement | null;
+      target?.focus();
       return;
     }
 
@@ -148,7 +152,14 @@ export function App({ api, mockControls, feedbackUrl }: {
       {analysisId ? <h2>{expired ? '重新分析' : '继续追问'}</h2> : <h1>分析用户协议</h1>}
     </header>
     <fieldset disabled={pending !== null}>
-      <legend>{analysisId && !expired ? '补充协议链接（可选）' : '协议链接'}</legend>
+      <legend className={linkPicker ? 'sr-only' : undefined}>{analysisId && !expired ? '补充协议链接（可选）' : '协议链接'}</legend>
+      {linkPicker ? <>
+        {analysisId && !expired ? <details className="additional-agreements">
+          <summary>补充协议（可选）{urls.length > 0 && ` · 已选 ${urls.length} 项`}</summary>
+          {linkPicker(draft.rows, changeRows)}
+        </details> : linkPicker(draft.rows, changeRows)}
+        {checked && linkRequired && <small role="alert" className="field-error">请先勾选协议。</small>}
+      </> : <>
       <div className="url-list">
         {draft.rows.map((row, index) => {
           const fieldError = (checked && invalid.includes(index)) || (checked && linkRequired && index === 0);
@@ -174,6 +185,7 @@ export function App({ api, mockControls, feedbackUrl }: {
         changeRows([...draft.rows, '']);
         requestAnimationFrame(() => document.getElementById('url-' + draft.rows.length)?.focus());
       }}><Plus size={17} aria-hidden="true" /> 添加链接</button>
+      </>}
       {importNotice && <p className="notice" role="status">{importNotice}</p>}
       <label htmlFor="question" className="question-label">你的问题</label>
       <textarea id="question" name="question" rows={analysisId ? 3 : 4} value={draft.question}
@@ -184,7 +196,7 @@ export function App({ api, mockControls, feedbackUrl }: {
       {checked && !draft.question.trim() && <small id="question-error" className="field-error">请填写问题。</small>}
     </fieldset>
     <div className="composer-footer">
-      <p>提交即同意将问题和相关协议段落发送给托管模型。<br />当前标签页会暂存对话。</p>
+      <p>提交即同意将问题、协议材料及本次对话历史发送给托管模型。当前标签页会暂存对话。</p>
       <button type="submit" className="button primary" disabled={pending !== null}>
         {pending === 'submit' ? <LoaderCircle className="spin" size={17} aria-hidden="true" /> : <Send size={17} aria-hidden="true" />}
         {pending === 'submit' ? '分析中…' : expired ? '同意并重新分析' : analysisId ? '同意并追问' : '同意并分析'}
@@ -213,6 +225,10 @@ export function App({ api, mockControls, feedbackUrl }: {
       <nav className="mobile-panels" aria-label="结果视图">
         <button type="button" aria-pressed={mobilePanel === 'chat'} aria-controls="conversation" onClick={() => setMobilePanel('chat')}><MessageSquare size={16} aria-hidden="true" />问答</button>
         <button type="button" aria-pressed={mobilePanel === 'evidence'} aria-controls="evidence" onClick={() => setMobilePanel('evidence')}><BookOpen size={16} aria-hidden="true" />原文</button>
+        <button type="button" disabled={pending !== null} aria-controls="question" onClick={() => {
+          setMobilePanel('chat');
+          requestAnimationFrame(() => document.getElementById('question')?.focus());
+        }}><MessageSquare size={16} aria-hidden="true" />{expired ? '重新提问' : '写追问'}</button>
       </nav>
       <div className="conversation" id="conversation">
         {workspace.turns.map((turn, index) => <AnswerView key={index} index={index} turn={turn}

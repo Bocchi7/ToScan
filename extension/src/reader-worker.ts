@@ -2,11 +2,16 @@ import { captureSelected } from './browser-read.ts';
 import { buildImportUrl } from '../../src/link-import.ts';
 declare const __TOSCAN_WEB_ORIGIN__: string;
 const key = (id: number) => 'import-' + id;
+chrome.action.onClicked.addListener(tab => {
+  if (tab.id !== undefined) void chrome.sidePanel.open({ tabId: tab.id });
+});
 chrome.tabs.onRemoved.addListener(id => { void chrome.storage.session.remove(key(id)); });
 
 chrome.runtime.onMessage.addListener((m, sender, reply) => {
   async function handle() {
-    if (m?.type === 'import' && sender.url?.split('?')[0] === chrome.runtime.getURL('popup.html')) {
+    const panel = sender.url === chrome.runtime.getURL('panel.html');
+    if (panel && m?.type === 'panel-capture') return captureSelected(m.url, m.target);
+    if (m?.type === 'import' && (panel || sender.url?.split('?')[0] === chrome.runtime.getURL('popup.html'))) {
       const tab = await chrome.tabs.create({ url: 'about:blank' });
       if (tab.id === undefined) throw new Error();
       try {

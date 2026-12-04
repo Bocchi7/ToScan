@@ -1,0 +1,35 @@
+.panel-notice { padding: 18px; }
+@scope (.picker, .permission-page) {
+header { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid #dce4e0; }
+header h1 { margin: 0; font-size: 17px; flex: 1; }
+.logo { display: grid; place-items: center; width: 32px; height: 32px; color: white; background: #126855; border-radius: 6px; }
+.icon-button { color: #36534a; background: transparent; width: 36px; height: 36px; border: 0; border-radius: 5px; }
+.icon-button:not(:disabled):hover { background: #eef7f2; }
+ul { list-style: none; padding: 0; margin: 0; max-height: 310px; overflow-y: auto; }
+li + li { border-top: 1px solid #edf1ef; }
+.status, .count { color: #53635e; }
+.link-list li { padding: 8px 14px 10px; }
+.link-list li:hover, .link-list li:focus-within { background: #f4f8f6; }
+.link-list label { display: flex; align-items: flex-start; gap: 9px; cursor: pointer; }
+.link-list input { flex: none; width: 16px; height: 16px; margin: 3px 0 0; accent-color: #126855; }
+.link-list svg { margin-top: 3px; color: #526b61; }
+.link-list strong { font-size: 14px; font-weight: 650; overflow-wrap: anywhere; }
+.link-address { display: block; width: fit-content; margin: 2px 0 0 50px; font-size: 12px; color: #126855; overflow-wrap: anywhere; }
+.link-address:hover { color: #0b473b; }
+.status { margin: 0; padding: 18px 14px; }
+.status.compact { padding-block: 7px; }
+.search, .scan-details { padding: 8px 14px; border-bottom: 1px solid #edf1ef; }
+.search input { width: 100%; font: inherit; border: 1px solid #cbd6d0; border-radius: 5px; padding: 5px 8px; }
+.scan-details summary { cursor: pointer; color: #0e5344; }
+.scan-details ul { max-height: 92px; margin-block: 5px; overflow-wrap: anywhere; }
+.scan-details li { padding: 3px 0; }
+.scan-details p { color: #53635e; margin: 4px 0 0; font-size: 12px; }
+.scan-details button { border: 1px solid #dce4e0; border-radius: 5px; padding: 4px 7px; max-width: 100%; overflow-wrap: anywhere; }
+.permission-page > p { margin: 0; padding: 12px 14px; overflow-wrap: anywhere; }
+}
+.picker header strong { flex: 1; }
+.picker { border: 1px solid var(--line); border-radius: 6px; }
+.picker .link-list { max-height: 27vh; }
+.picker .count { font-size: 12px; }
+.picker .link-list li:has(input:checked) { background: var(--mint); }
+.additional-agreements summary { color: var(--accent-dark); cursor: pointer; padding: 8px 0; }

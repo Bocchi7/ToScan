@@ -67,17 +67,15 @@ export function buildPrompt(input: AnalysisInput, maxInputChars: number): { syst
     readFailures: input.seedResults.filter(result => !result.ok),
   };
   let user = JSON.stringify(payload);
-  const browserDocs = materials.filter(m => m.document.readBy === 'browser');
   const reserved = 5000; // message framing, tool schema and format repair
-  if (browserDocs.length && system.length + user.length + reserved > maxInputChars) {
-    const base = materials.map(m => m.document.readBy === 'browser'
-      ? { ...m, document: { ...m.document, paragraphs: [] } } : m);
-    const excerptNotice = '浏览器长文仅提供选取的原段落。未出现的内容不能据此判断协议没有规定。';
-    const remaining = maxInputChars - reserved - system.length -
+  const promptBudget = maxInputChars > reserved ? maxInputChars - reserved : maxInputChars;
+  if (materials.length && system.length + user.length > promptBudget) {
+    const base = materials.map(m => ({ ...m, document: { ...m.document, paragraphs: [] } }));
+    const excerptNotice = '长协议仅提供选取的原段落。未出现的内容不能据此判断协议没有规定。';
+    const remaining = promptBudget - system.length -
       JSON.stringify({ ...payload, materials: base, excerptNotice }).length;
     if (remaining < 1) throw new AnalysisError('INPUT_TOO_LONG', '没有可用的协议段落预算。');
-    const view = materials.map(m => m.document.readBy === 'browser'
-      ? excerpt(m, input.question, Math.floor(remaining / browserDocs.length)) : m);
+    const view = materials.map(m => excerpt(m, input.question, Math.floor(remaining / materials.length)));
     if (view.some(m => !m.document.paragraphs.length)) throw new AnalysisError('INPUT_TOO_LONG', '协议段落超出模型输入限制。');
     user = JSON.stringify({ ...payload, materials: view, excerptNotice });
   }
