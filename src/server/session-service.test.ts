@@ -7,6 +7,12 @@ import originals from '../analysis/fixtures/illustration-license/materials.json'
 import type { Analyze } from '../analysis/contracts.ts';
 import { createService } from './session-service.ts';
 import { extractPage } from './extract.ts';
+
+test('reads policy prose in a static form and omits entry forms and button labels', () => {
+  const page = extractPage('<form><fieldset><p>Published policy</p></fieldset><input type="button" value="Close"></form>' +
+    '<form><p>Private form</p><textarea>Draft</textarea></form>', 'https://example.org/privacy');
+  assert.deepEqual(page.paragraphs.map(p => p.text), ['Published policy']);
+});
 import { publicAddress, ReadError } from './public-web.ts';
 import { readPage } from './page-reader.ts';
 

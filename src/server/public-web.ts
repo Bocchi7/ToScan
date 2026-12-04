@@ -2,6 +2,8 @@ import { lookup } from 'node:dns/promises';
 import { BlockList, isIP } from 'node:net';
 import http from 'node:http';
 import https from 'node:https';
+import { gunzip } from 'node:zlib';
+import { promisify } from 'node:util';
 import { parseWebUrl } from '../link-import.ts';
 import type { ReadFailureCode } from '../contracts.ts';
 
@@ -39,14 +41,37 @@ export interface WebResource {
   renderHeaders?: Record<string, string>;
 }
 
+const unzip = promisify(gunzip);
+const publicPolicyHosts = new Set(['www.bilibili.com', 'activity.hdslb.com', 'i0.hdslb.com',
+  'www.douyin.com', 'sf3-cdn-tos.douyinstatic.com']);
+
+/** Only re-resolve known or explicitly configured public hosts when local DNS returns exclusively fake IPs.
+ * Literal addresses, mixed/private results and all other names keep the normal validation path. */
+export function needsPolicyDns(host: string, targets: { address: string }[], configured = process.env.TOSCAN_PUBLIC_DNS_HOSTS ?? '') {
+  const permitted = publicPolicyHosts.has(host) || configured.toLowerCase().split(',').some(name => name.trim() === host);
+  return !isIP(host) && permitted && targets.length > 0 &&
+    targets.every(({ address }) => isIP(address) === 4 && /^198\.(18|19)\./.test(address));
+}
+
 /** Connect to the address we actually validated. Keep the URL hostname for Host and TLS. */
-export async function readPublicResource(address: string, signal: AbortSignal, maxBytes: number): Promise<WebResource> {
+export async function readPublicResource(address: string, signal: AbortSignal, maxBytes: number, origin?: string): Promise<WebResource> {
+  return readResource(address, signal, maxBytes, 5, origin);
+}
+
+async function readResource(address: string, signal: AbortSignal, maxBytes: number, maxRedirects: number, origin?: string): Promise<WebResource> {
   let url = parseWebUrl(address);
-  for (let hop = 0; hop <= 5; hop++) {
+  for (let hop = 0; hop <= maxRedirects; hop++) {
     signal.throwIfAborted();
-    if (!url) throw new ReadError('BLOCKED_URL');
+    if (!url || (origin && url.origin !== origin)) throw new ReadError('BLOCKED_URL');
     const host = url.hostname.replace(/^\[|\]$/g, '');
-    const targets = isIP(host) ? [{ address: host, family: isIP(host) }] : await lookup(host, { all: true });
+    let targets = isIP(host) ? [{ address: host, family: isIP(host) }] : await lookup(host, { all: true });
+    if (needsPolicyDns(host, targets)) {
+      const dns = await readResource('https://8.8.8.8/resolve?type=A&name=' + host, signal, 16384, 0);
+      const reply = JSON.parse(dns.body.toString('utf8'));
+      const answers = reply.Status === 0 && Array.isArray(reply.Answer) ? reply.Answer : [];
+      targets = answers.filter((rr: { type: number }) => rr.type === 1)
+        .map((rr: { data: string }) => ({ address: rr.data, family: 4 }));
+    }
     if (!targets.length || !targets.every(target => publicAddress(target.address))) throw new ReadError('BLOCKED_URL');
     signal.throwIfAborted();
     const target = targets[0];
@@ -67,8 +92,9 @@ export async function readPublicResource(address: string, signal: AbortSignal, m
         continue;
       }
       if (status === 401 || status === 403) throw new ReadError('LOGIN_REQUIRED');
+      const encoding = response.headers['content-encoding']?.trim().toLowerCase() || 'identity';
       if (status < 200 || status >= 300 || Number(response.headers['content-length']) > maxBytes ||
-          (response.headers['content-encoding'] && response.headers['content-encoding'] !== 'identity')) {
+          !['identity', 'gzip'].includes(encoding)) {
         throw new ReadError('FETCH_FAILED');
       }
       const chunks: Buffer[] = [];
@@ -84,7 +110,13 @@ export async function readPublicResource(address: string, signal: AbortSignal, m
         const value = response.headers[name];
         if (typeof value === 'string') renderHeaders[name] = value;
       }
-      return { url: url.href, contentType: response.headers['content-type'] ?? '', body: Buffer.concat(chunks), renderHeaders };
+      let body: Buffer = Buffer.concat(chunks);
+      if (encoding === 'gzip') {
+        try { body = await unzip(body, { maxOutputLength: maxBytes }); }
+        catch { throw new ReadError('FETCH_FAILED'); }
+        signal.throwIfAborted();
+      }
+      return { url: url.href, contentType: response.headers['content-type'] ?? '', body, renderHeaders };
     } finally {
       response.destroy();
     }

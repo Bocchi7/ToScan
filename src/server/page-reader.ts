@@ -2,6 +2,9 @@ import config from '../../config/default.json' with { type: 'json' };
 import { extractPage, type ExtractedPage } from './extract.ts';
 import { ReadError, readPublicResource, type WebResource } from './public-web.ts';
 import { hasBody, renderPage } from './render-page.ts';
+import { readBilibiliPolicy } from './bilibili-policy.ts';
+import { createHash } from 'node:crypto';
+import verifiedCopies from '../../config/verified-policy-copies.json' with { type: 'json' };
 
 export type PageReader = (url: string, signal: AbortSignal, claimRender?: () => boolean) => Promise<ExtractedPage>;
 const limits = config.limits;
@@ -18,6 +21,17 @@ export function createPageReader(read = readPublicResource): PageReader {
     const initial = await read(url, AbortSignal.any([signal, AbortSignal.timeout(limits.fetchTimeoutMs)]),
       limits.maxResponseBytes);
     const mime = initial.contentType.split(';')[0].trim().toLowerCase();
+    const verified = initial.body.length === 0 && verifiedCopies.find(entry => entry.source === initial.url);
+    if (verified) {
+      const copy = await read(verified.copy, AbortSignal.any([signal, AbortSignal.timeout(limits.fetchTimeoutMs)]),
+        limits.maxResponseBytes, new URL(verified.copy).origin);
+      if (copy.url !== verified.copy || copy.contentType.split(';')[0].trim().toLowerCase() !== 'text/html')
+        throw new ReadError('TEXT_UNAVAILABLE');
+      const document = extractPage(decode(copy), copy.url);
+      const text = (document.title + document.paragraphs.map(p => p.text).join('')).replace(/\s/gu, '');
+      if (createHash('sha256').update(text).digest('hex') !== verified.sha256) throw new ReadError('TEXT_UNAVAILABLE');
+      return document;
+    }
     if (mime === 'text/plain') {
       const lines = decode(initial).split(/\r?\n/).map(s => s.trim()).filter(Boolean);
       if (!lines.length) throw new ReadError('TEXT_UNAVAILABLE');
@@ -25,13 +39,32 @@ export function createPageReader(read = readPublicResource): PageReader {
         paragraphs: lines.map((text, i) => ({ id: 'p' + (i + 1), section: null, text })) };
     }
     if (mime && !['text/html', 'application/xhtml+xml'].includes(mime)) throw new ReadError('TEXT_UNAVAILABLE');
-    const html = decode(initial);
+    let renderResource = initial;
+    let html = decode(initial);
     const result = extractPage(html, initial.url);
-    if (hasBody(result)) return result;
+    if (!result.replacement && hasBody(result)) return result;
+    // A legacy viewer may put its entire document in one same-origin frame.
+    // Read only one static document and share the wrapper's byte allowance.
+    const target = result.replacement ?? result.documentFrame ?? result.htmlAlternate;
+    if (target) {
+      if (initial.body.length >= limits.maxResponseBytes) throw new ReadError('TEXT_UNAVAILABLE');
+      const frame = await read(target, AbortSignal.any([signal, AbortSignal.timeout(limits.fetchTimeoutMs)]),
+        limits.maxResponseBytes - initial.body.length, new URL(initial.url).origin);
+      if (new URL(frame.url).origin === new URL(initial.url).origin &&
+          /^(?:text\/html|application\/xhtml\+xml)(?:\s*;|$)/i.test(frame.contentType)) {
+        html = decode(frame);
+        const document = extractPage(html, frame.url);
+        if (document.replacement) throw new ReadError('TEXT_UNAVAILABLE');
+        if (hasBody(document)) return document;
+        renderResource = frame;
+      } else throw new ReadError('TEXT_UNAVAILABLE');
+    }
+    const policy = await readBilibiliPolicy(renderResource.url, html, result.title, signal, read);
+    if (policy) return policy;
     if (!claimRender()) throw new ReadError('TEXT_UNAVAILABLE');
     try {
       // Chromium and the static extractor must interpret the initial bytes identically.
-      return await renderPage({ ...initial, body: Buffer.from(html), contentType: 'text/html; charset=utf-8' }, signal, read);
+      return await renderPage({ ...renderResource, body: Buffer.from(html), contentType: 'text/html; charset=utf-8' }, signal, read);
     } catch {
       signal.throwIfAborted();
       throw new ReadError('TEXT_UNAVAILABLE');
