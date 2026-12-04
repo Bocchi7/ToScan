@@ -50,11 +50,12 @@ export async function readPublicResource(address: string, signal: AbortSignal, m
     const target = targets[0];
     const transport = url.protocol === 'https:' ? https : http;
     const response = await new Promise<http.IncomingMessage>((resolve, reject) => {
-      const req = transport.get(url!, {
+      const options: http.RequestOptions & { autoSelectFamily: boolean } = {
         agent: false, signal, family: target.family, autoSelectFamily: false,
         lookup: (_name, _options, callback) => callback(null, target.address, target.family),
         headers: { 'accept-encoding': 'identity', 'user-agent': 'ToScan/0.1' },
-      }, resolve);
+      };
+      const req = transport.get(url!, options, resolve);
       req.on('error', reject);
     });
     try {
