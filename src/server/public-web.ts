@@ -35,6 +35,8 @@ export interface WebResource {
   url: string;
   body: Buffer;
   contentType: string;
+  /** Only response headers needed by the isolated browser, never Set-Cookie. */
+  renderHeaders?: Record<string, string>;
 }
 
 /** Connect to the address we actually validated. Keep the URL hostname for Host and TLS. */
@@ -76,7 +78,13 @@ export async function readPublicResource(address: string, signal: AbortSignal, m
         if (size > maxBytes) throw new ReadError('FETCH_FAILED');
         chunks.push(chunk);
       }
-      return { url: url.href, contentType: response.headers['content-type'] ?? '', body: Buffer.concat(chunks) };
+      const renderHeaders: Record<string, string> = {};
+      for (const name of ['content-security-policy', 'access-control-allow-origin', 'x-content-type-options',
+        'cross-origin-resource-policy', 'cross-origin-embedder-policy']) {
+        const value = response.headers[name];
+        if (typeof value === 'string') renderHeaders[name] = value;
+      }
+      return { url: url.href, contentType: response.headers['content-type'] ?? '', body: Buffer.concat(chunks), renderHeaders };
     } finally {
       response.destroy();
     }

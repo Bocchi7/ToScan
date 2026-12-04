@@ -1,8 +1,9 @@
 import config from '../../config/default.json' with { type: 'json' };
 import { extractPage, type ExtractedPage } from './extract.ts';
 import { ReadError, readPublicResource, type WebResource } from './public-web.ts';
+import { hasBody, renderPage } from './render-page.ts';
 
-export type PageReader = (url: string, signal: AbortSignal) => Promise<ExtractedPage>;
+export type PageReader = (url: string, signal: AbortSignal, claimRender?: () => boolean) => Promise<ExtractedPage>;
 const limits = config.limits;
 
 function decode(resource: WebResource) {
@@ -12,20 +13,30 @@ function decode(resource: WebResource) {
   catch { return new TextDecoder().decode(resource.body); }
 }
 
-export const readPage: PageReader = async (url, signal) => {
-  const initial = await readPublicResource(url, AbortSignal.any([signal, AbortSignal.timeout(limits.fetchTimeoutMs)]),
-    limits.maxResponseBytes);
-  const mime = initial.contentType.split(';')[0].trim().toLowerCase();
-  if (mime === 'text/plain') {
-    const lines = decode(initial).split(/\r?\n/).map(s => s.trim()).filter(Boolean);
-    if (!lines.length) throw new ReadError('TEXT_UNAVAILABLE');
-    return { url: initial.url, title: new URL(initial.url).hostname, links: [],
-      paragraphs: lines.map((text, i) => ({ id: 'p' + (i + 1), section: null, text })) };
-  }
-  if (mime && !['text/html', 'application/xhtml+xml'].includes(mime)) throw new ReadError('TEXT_UNAVAILABLE');
-  const html = decode(initial);
-  const result = extractPage(html, initial.url);
-  const hasText = result.paragraphs.some(p => !/^(loading[. …]*|加载中[。.… ]*|please enable javascript.*)$/iu.test(p.text));
-  if (!hasText) throw new ReadError('TEXT_UNAVAILABLE');
-  return result;
-};
+export function createPageReader(read = readPublicResource): PageReader {
+  return async (url, signal, claimRender = () => limits.maxRenderAttempts > 0) => {
+    const initial = await read(url, AbortSignal.any([signal, AbortSignal.timeout(limits.fetchTimeoutMs)]),
+      limits.maxResponseBytes);
+    const mime = initial.contentType.split(';')[0].trim().toLowerCase();
+    if (mime === 'text/plain') {
+      const lines = decode(initial).split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+      if (!lines.length) throw new ReadError('TEXT_UNAVAILABLE');
+      return { url: initial.url, title: new URL(initial.url).hostname, links: [],
+        paragraphs: lines.map((text, i) => ({ id: 'p' + (i + 1), section: null, text })) };
+    }
+    if (mime && !['text/html', 'application/xhtml+xml'].includes(mime)) throw new ReadError('TEXT_UNAVAILABLE');
+    const html = decode(initial);
+    const result = extractPage(html, initial.url);
+    if (hasBody(result)) return result;
+    if (!claimRender()) throw new ReadError('TEXT_UNAVAILABLE');
+    try {
+      // Chromium and the static extractor must interpret the initial bytes identically.
+      return await renderPage({ ...initial, body: Buffer.from(html), contentType: 'text/html; charset=utf-8' }, signal, read);
+    } catch {
+      signal.throwIfAborted();
+      throw new ReadError('TEXT_UNAVAILABLE');
+    }
+  };
+}
+
+export const readPage = createPageReader();

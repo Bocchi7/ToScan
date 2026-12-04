@@ -54,6 +54,7 @@ export async function analyzeTurn(record: Conversation, question: string, urls: 
   const gaps: Gap[] = [];
   let newUrls = 0;
   let rounds = 0;
+  let renderAttempts = 0;
   function register(material: Material) {
     for (const entry of material.candidates) candidates.set(entry.id, entry.url);
   }
@@ -71,7 +72,7 @@ export async function analyzeTurn(record: Conversation, question: string, urls: 
     newUrls++;
     let result: ReadResult;
     try {
-      const page = await read(url, signal);
+      const page = await read(url, signal, () => renderAttempts++ < limits.maxRenderAttempts);
       signal.throwIfAborted();
       const material = byUrl.get(page.url) ?? {
         document: { id: 'd' + (materials.size + 1), url: page.url, title: page.title, paragraphs: page.paragraphs },

@@ -1,0 +1,53 @@
+import { expect, test } from '@playwright/test';
+import { createPageReader } from '../../src/server/page-reader.ts';
+import type { WebResource } from '../../src/server/public-web.ts';
+
+const url = 'https://policy.example/terms';
+const html = '<title>Terms</title><main>Loading…</main><script src="/app.js"></script>';
+
+test('renders a JavaScript agreement using the same reader for scripts and data', async () => {
+  const requests: string[] = [];
+  const resources = new Map([
+    [url, ['text/html', html]],
+    ['https://policy.example/app.js', ['application/javascript',
+      "fetch('/text').then(r => r.text()).then(s => { document.querySelector('main').textContent = s; });"]],
+    ['https://policy.example/text', ['text/plain', 'Members may cancel at any time.']],
+  ]);
+  const read = createPageReader(async (address): Promise<WebResource> => {
+    requests.push(address);
+    const [contentType, text] = resources.get(address)!;
+    return { url: address, contentType, body: Buffer.from(text) };
+  });
+  const result = await read(url, new AbortController().signal);
+  expect(result.url).toBe(url);
+  expect(result.paragraphs).toEqual([{ id: 'p1', section: null, text: 'Members may cancel at any time.' }]);
+  expect(requests).toEqual([...resources.keys()]);
+});
+
+test('uses static text first and respects an exhausted rendering allowance', async () => {
+  const signal = new AbortController().signal;
+  let body = '<main>Static agreement.</main>';
+  const read = createPageReader(async address => ({ url: address, contentType: 'text/html', body: Buffer.from(body) }));
+  expect((await read(url, signal, () => { throw Error('Unexpected render'); })).paragraphs[0].text).toBe('Static agreement.');
+  body = html;
+  await expect(read(url, signal, () => false)).rejects.toMatchObject({ code: 'TEXT_UNAVAILABLE' });
+});
+
+test('cancelling a turn closes the browser and cancels a pending document request', async () => {
+  const controller = new AbortController();
+  const started = Promise.withResolvers<void>();
+  const reason = Error('Turn cancelled');
+  let childSignal: AbortSignal | undefined;
+  const read = createPageReader(async (address, signal) => {
+    if (address === url) return { url, contentType: 'text/html', body: Buffer.from(html) };
+    childSignal = signal;
+    started.resolve();
+    return new Promise<never>((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true }));
+  });
+  const result = read(url, controller.signal);
+  const rejected = expect(result).rejects.toBe(reason);
+  await started.promise;
+  controller.abort(reason);
+  await rejected;
+  expect(childSignal?.aborted).toBe(true);
+});
