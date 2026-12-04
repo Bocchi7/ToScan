@@ -85,7 +85,15 @@ function Popup() {
     setOpening(true);
     setFailed(false);
     try {
-      await chrome.tabs.create({ url: buildImportUrl(__TOSCAN_WEB_ORIGIN__, urls) });
+      const secure = urls.map(value => new URL(value)).filter(url => url.protocol === 'https:');
+      const origins = [...new Set(secure.map(url => url.origin + '/*'))];
+      const granted = origins.length > 0 && await chrome.permissions.request({ origins }).catch(() => false);
+      if (granted) {
+        const opened = await chrome.runtime.sendMessage({ type: 'import', urls, allowed: secure.map(url => url.href) });
+        if (!opened) throw new Error('Import failed');
+      } else {
+        await chrome.tabs.create({ url: buildImportUrl(__TOSCAN_WEB_ORIGIN__, urls) });
+      }
     } catch {
       setFailed(true);
     } finally {
@@ -137,6 +145,7 @@ function Popup() {
       <p>未能打开 ToScan 网页。</p>
       {selected.length > 0 && <textarea readOnly aria-label="可复制的协议链接" rows={3} value={selected.join('\n')} />}
     </div>}
+    {selected.length > 0 && <p className="status compact">授权所选网站后，若服务端读取失败，扩展会在你提交问题后从后台标签页读取协议正文。</p>}
     <footer>
       {candidates.length > 0 && <span className="count" aria-live="polite">已选 {selected.length} 项 · 共 {candidates.length} 条</span>}
       <button type="button" className={selected.length ? 'primary' : 'secondary'} disabled={opening}
@@ -182,10 +191,27 @@ function PermissionPage({ tabId, origin }: { tabId: number; origin: string }) {
   </main>;
 }
 
+function RedirectPermission({ source, target }: { source: URL; target: URL }) {
+  const close = () => window.close();
+  async function authorize() {
+    try { await chrome.permissions.request({ origins: [target.origin + '/*'] }); }
+    finally { close(); }
+  }
+  return <main className="permission-page">
+    <header><h1>读取跳转后的协议</h1></header>
+    <p>所选链接从 {source.host} 跳转到了 {target.host}。允许扩展读取目标网站的协议正文吗？</p>
+    <footer><button type="button" onClick={close}>跳过</button>
+      <button type="button" className="primary" onClick={() => void authorize()}>授权读取 {target.host}</button></footer>
+  </main>;
+}
+
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing extension root');
 const params = new URLSearchParams(location.search);
 const origin = parseWebUrl(params.get('origin') ?? '');
 const tabId = Number(params.get('tab'));
 const permissionPage = params.has('tab') && Number.isSafeInteger(tabId) && origin;
-createRoot(root).render(permissionPage ? <PermissionPage tabId={tabId} origin={origin.href} /> : <Popup />);
+const target = parseWebUrl(params.get('redirect') ?? '');
+const source = parseWebUrl(params.get('source') ?? '');
+createRoot(root).render(target?.protocol === 'https:' && source?.protocol === 'https:'
+  ? <RedirectPermission source={source} target={target} /> : permissionPage ? <PermissionPage tabId={tabId} origin={origin.href} /> : <Popup />);

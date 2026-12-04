@@ -7,6 +7,7 @@ import type { AnalysisService, ServiceResult } from './analysis-service.ts';
 const sessionCookie = 'toscan_session';
 
 const errorStatus = {
+  BROWSER_READ_NEEDED: 409,
   INVALID_INPUT: 400,
   NOT_FOUND: 404,
   ANALYSIS_BUSY: 409,
@@ -16,7 +17,7 @@ const errorStatus = {
 
 function sendResult<T>(reply: FastifyReply, result: ServiceResult<T>, status: number) {
   if (result.ok) return reply.code(status).send(result.value);
-  return reply.code(errorStatus[result.code]).send({ error: { code: result.code } });
+  return reply.code(errorStatus[result.code]).send({ error: { code: result.code, ...(result.urls && { urls: result.urls }), ...(result.targets && { targets: result.targets }) } });
 }
 
 interface AppOptions {

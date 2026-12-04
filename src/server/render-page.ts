@@ -10,6 +10,11 @@ const policy = "sandbox allow-scripts allow-same-origin; default-src 'none'; scr
   "connect-src https: http:; style-src https: http: 'unsafe-inline'; form-action 'none'; frame-src 'none'; worker-src 'none'";
 
 export function hasBody(page: ExtractedPage) {
+  if (page.awaitingPublishedProse) return false;
+  if (page.paragraphs.length === 1 && /^(?:选择版本|select (?:a )?version)\s*[:：]?$/iu.test(page.paragraphs[0].text.trim())) return false;
+  const shortError = /^(?:(?:很抱歉|对不起)[！!，, ]*)?(?:您(?:浏览|访问)的)?(?:网页|页面)(?:不存在|已删除)|^(?:404\s*[-:：]?\s*)?page not found\b/iu;
+  if (page.paragraphs.length <= 6 && page.paragraphs.every(p => p.text.length < 100) &&
+      [page.title, ...page.paragraphs.map(p => p.text)].some(text => shortError.test(text))) return false;
   return page.paragraphs.some(p => !/^(loading[. …]*|加载中[。.… ]*|please enable javascript.*)$/iu.test(p.text));
 }
 
@@ -30,7 +35,7 @@ export async function renderPage(initial: WebResource, parent: AbortSignal, read
   const network = AbortSignal.any([signal, cleanup.signal]);
   try {
     signal.throwIfAborted();
-    const context = await browser.newContext({ offline: true, serviceWorkers: 'block', acceptDownloads: false });
+    const context = await browser.newContext({ locale: 'zh-CN', offline: true, serviceWorkers: 'block', acceptDownloads: false });
     await context.routeWebSocket('**/*', socket => socket.close());
     const page = await context.newPage();
     const initialUrl = new URL(initial.url);
@@ -38,6 +43,9 @@ export async function renderPage(initial: WebResource, parent: AbortSignal, read
     let first = true;
     let remaining = limits.maxResponseBytes;
     let requests = 0;
+    // A burst of scripts must not occupy dozens of outbound connections.
+    let activeReads = 0;
+    const waiting: Array<() => void> = [];
     await context.route('**/*', async route => {
       const request = route.request();
       try {
@@ -48,11 +56,21 @@ export async function renderPage(initial: WebResource, parent: AbortSignal, read
         } else {
           if (network.aborted || ++requests > 64 || remaining <= 0 || request.method() !== 'GET' ||
               !allowedTypes.has(request.resourceType())) throw new ReadError('BLOCKED_URL');
-          resource = await read(request.url(), AbortSignal.any([network, AbortSignal.timeout(limits.fetchTimeoutMs)]), remaining);
-          // Do not present a redirected response under a different security origin.
-          if (new URL(resource.url).origin !== new URL(request.url()).origin) throw new ReadError('BLOCKED_URL');
-          remaining -= resource.body.length;
-          if (remaining < 0) throw new ReadError('FETCH_FAILED');
+          if (activeReads >= 2) await new Promise<void>(resolve => waiting.push(resolve));
+          else activeReads++;
+          try {
+            network.throwIfAborted();
+            if (remaining <= 0) throw new ReadError('FETCH_FAILED');
+            resource = await read(request.url(), AbortSignal.any([network, AbortSignal.timeout(limits.fetchTimeoutMs)]), remaining);
+            // Do not present a redirected response under a different security origin.
+            if (new URL(resource.url).origin !== new URL(request.url()).origin) throw new ReadError('BLOCKED_URL');
+            remaining -= resource.body.length;
+            if (remaining < 0) throw new ReadError('FETCH_FAILED');
+          } finally {
+            const next = waiting.shift();
+            if (next) next();
+            else activeReads--;
+          }
         }
         const headers = { ...resource.renderHeaders, 'content-type': resource.contentType || 'text/html' };
         if (resource === initial) Object.assign(headers, {
@@ -71,7 +89,7 @@ export async function renderPage(initial: WebResource, parent: AbortSignal, read
       }, limits.maxResponseBytes);
       if (html === null || Buffer.byteLength(html) > limits.maxResponseBytes) throw new ReadError('TEXT_UNAVAILABLE');
       const result = extractPage(html, initial.url);
-      if (hasBody(result)) return result;
+      if (hasBody(result) && !result.hasDeferredText) return result;
       await delay(150, undefined, { signal });
     }
     throw new ReadError('TEXT_UNAVAILABLE');

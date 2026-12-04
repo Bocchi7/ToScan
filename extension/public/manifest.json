@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "ToScan",
   "version": "0.1.0",
-  "permissions": ["activeTab", "scripting", "webNavigation"],
+  "permissions": ["activeTab", "scripting", "webNavigation", "storage"],
   "optional_host_permissions": ["http://*/*", "https://*/*"],
   "action": { "default_popup": "popup.html" }
 }

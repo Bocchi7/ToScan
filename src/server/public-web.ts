@@ -9,9 +9,13 @@ import type { ReadFailureCode } from '../contracts.ts';
 
 export class ReadError extends Error {
   readonly code: ReadFailureCode;
-  constructor(code: ReadFailureCode) {
+  readonly browserSource?: string;
+  readonly browserTarget?: string;
+  constructor(code: ReadFailureCode, browserSource?: string, browserTarget?: string) {
     super(code);
     this.code = code;
+    this.browserSource = browserSource;
+    this.browserTarget = browserTarget;
   }
 }
 
@@ -55,22 +59,35 @@ export function needsPolicyDns(host: string, targets: { address: string }[], con
 
 /** Connect to the address we actually validated. Keep the URL hostname for Host and TLS. */
 export async function readPublicResource(address: string, signal: AbortSignal, maxBytes: number, origin?: string): Promise<WebResource> {
-  return readResource(address, signal, maxBytes, 5, origin);
+  try {
+    return await readResource(address, signal, maxBytes, 5, origin);
+  } catch (error) {
+    // A public GET may lose its connection. Revalidate every hop on retry,
+    // charging both attempts to the caller's original deadline.
+    if ((error as NodeJS.ErrnoException).code !== 'ECONNRESET' || signal.aborted) throw error;
+    return readResource(address, signal, maxBytes, 5, origin);
+  }
 }
 
 async function readResource(address: string, signal: AbortSignal, maxBytes: number, maxRedirects: number, origin?: string): Promise<WebResource> {
   let url = parseWebUrl(address);
+  const publicDns = new Map<string, { address: string; family: number }[]>();
   for (let hop = 0; hop <= maxRedirects; hop++) {
     signal.throwIfAborted();
     if (!url || (origin && url.origin !== origin)) throw new ReadError('BLOCKED_URL');
     const host = url.hostname.replace(/^\[|\]$/g, '');
     let targets = isIP(host) ? [{ address: host, family: isIP(host) }] : await lookup(host, { all: true });
     if (needsPolicyDns(host, targets)) {
-      const dns = await readResource('https://8.8.8.8/resolve?type=A&name=' + host, signal, 16384, 0);
-      const reply = JSON.parse(dns.body.toString('utf8'));
-      const answers = reply.Status === 0 && Array.isArray(reply.Answer) ? reply.Answer : [];
-      targets = answers.filter((rr: { type: number }) => rr.type === 1)
-        .map((rr: { data: string }) => ({ address: rr.data, family: 4 }));
+      const previous = publicDns.get(host);
+      if (previous) targets = previous;
+      else {
+        const dns = await readResource('https://8.8.8.8/resolve?type=A&name=' + host, signal, 16384, 0);
+        const reply = JSON.parse(dns.body.toString('utf8'));
+        const answers = reply.Status === 0 && Array.isArray(reply.Answer) ? reply.Answer : [];
+        targets = answers.filter((rr: { type: number }) => rr.type === 1)
+          .map((rr: { data: string }) => ({ address: rr.data, family: 4 }));
+        publicDns.set(host, targets);
+      }
     }
     if (!targets.length || !targets.every(target => publicAddress(target.address))) throw new ReadError('BLOCKED_URL');
     signal.throwIfAborted();
@@ -80,7 +97,11 @@ async function readResource(address: string, signal: AbortSignal, maxBytes: numb
       const options: http.RequestOptions & { autoSelectFamily: boolean } = {
         agent: false, signal, family: target.family, autoSelectFamily: false,
         lookup: (_name, _options, callback) => callback(null, target.address, target.family),
-        headers: { 'accept-encoding': 'identity', 'user-agent': 'ToScan/0.1' },
+        headers: {
+          'accept-encoding': 'gzip, identity',
+          'accept-language': 'zh-CN,zh;q=0.9,en;q=0.8',
+          'user-agent': 'ToScan/0.1',
+        },
       };
       const req = transport.get(url!, options, resolve);
       req.on('error', reject);
@@ -91,7 +112,7 @@ async function readResource(address: string, signal: AbortSignal, maxBytes: numb
         url = parseWebUrl(new URL(response.headers.location, url).href);
         continue;
       }
-      if (status === 401 || status === 403) throw new ReadError('LOGIN_REQUIRED');
+      if (status === 401 || status === 403) throw new ReadError('LOGIN_REQUIRED', status === 403 && !response.headers['www-authenticate'] && url.origin === new URL(address).origin ? address : undefined);
       const encoding = response.headers['content-encoding']?.trim().toLowerCase() || 'identity';
       if (status < 200 || status >= 300 || Number(response.headers['content-length']) > maxBytes ||
           !['identity', 'gzip'].includes(encoding)) {

@@ -79,6 +79,7 @@ export function EvidencePane({ api, analysisId, selection, sources, onSource }: 
       </div>}
       {snapshot && <>
         <h3>{snapshot.title || source?.title || '协议正文'}</h3>
+        {snapshot.readBy === 'browser' && <p>扩展读取的完整正文。长协议按提问选取原段落供模型分析。</p>}
         {citation && (!target || !target.text.includes(citation.quote)) && <p className="notice" role="status">未能在这份快照中定位引用。</p>}
         {!snapshot.paragraphs.length && <p className="muted">该快照没有可显示的段落。</p>}
         {snapshot.paragraphs.map((item, i) => {

@@ -1,4 +1,5 @@
-import { parse, type DefaultTreeAdapterTypes } from 'parse5';
+import { publishedContent } from './published-content.ts';
+import { parse, parseFragment, type DefaultTreeAdapterTypes } from 'parse5';
 import type { Paragraph } from '../contracts.ts';
 import { parseWebUrl } from '../link-import.ts';
 
@@ -10,6 +11,7 @@ const block = new Set(['address', 'article', 'aside', 'blockquote', 'br', 'dd', 
   'ol', 'p', 'pre', 'section', 'table', 'td', 'th', 'tr', 'ul']);
 const tidy = (text: string) => text.replace(/\s+/gu, ' ').trim();
 const attribute = (el: Element, key: string) => el.attrs.find(a => a.name === key)?.value;
+const styledHidden = (el: Element) => /(?:^|;)\s*display\s*:\s*none\s*(?:!important\s*)?(?:;|$)/i.test(attribute(el, 'style') ?? '');
 
 export interface ExtractedPage {
   url: string;
@@ -19,6 +21,8 @@ export interface ExtractedPage {
   documentFrame?: string;
   replacement?: string;
   htmlAlternate?: string;
+  hasDeferredText?: true;
+  awaitingPublishedProse?: true;
 }
 
 // An explicit stack also handles deeply nested pages without recursive JS calls.
@@ -33,10 +37,14 @@ function visit(root: Node, enter: (node: Node) => boolean | void, leave?: (el: E
   }
 }
 
-function textOf(el: Element) {
+function textOf(el: Element, includeDisclosureLabels = false) {
   const parts: string[] = [];
   visit(el, node => {
-    if ('tagName' in node && (skip.has(node.tagName) || attribute(node, 'hidden') !== undefined)) return false;
+    if ('tagName' in node) {
+      const disclosure = includeDisclosureLabels && node.tagName === 'button' &&
+        attribute(node, 'aria-expanded') !== undefined;
+      if ((skip.has(node.tagName) && !disclosure) || attribute(node, 'hidden') !== undefined) return false;
+    }
     if ('value' in node && node.nodeName === '#text') parts.push(node.value);
   });
   return tidy(parts.join(''));
@@ -70,7 +78,7 @@ function documentTabs(group: Element) {
   const panels = children(content);
   if (items.length < 2 || items.length > 32 || items.length !== panels.length ||
       items.some(el => el.tagName !== 'li') || panels.some(el => !['div', 'section', 'article'].includes(el.tagName))) return;
-  const labels = items.map(textOf);
+  const labels = items.map(item => textOf(item));
   if (new Set(labels).size !== items.length || labels.some(label => label.length < 2 || label.length > 80)) return;
   const titles: Element[] = [];
   for (const [i, panel] of panels.entries()) {
@@ -91,6 +99,13 @@ export function extractPage(html: string, url: string): ExtractedPage {
     ? ['?1', '?2', '?3'].indexOf(pageUrl.search) : -1;
   const tabTitles = new Set<Element>();
   const omitted = new Set<Element>();
+  const disclosureIds = new Set<string>();
+  const disclosureRegions = new Set<Element>();
+  const contentRoots: Element[] = [];
+  const documentMounts: Element[] = [];
+  const richTextWidgets: Element[] = [];
+  const entryContents: Element[] = [];
+  const proseContainers: Element[] = [];
   const tabPanels = new Set<Element>();
   const alternates: string[] = [];
   let main: Element | undefined;
@@ -99,22 +114,80 @@ export function extractPage(html: string, url: string): ExtractedPage {
   const frames: string[] = [];
   const replacements: string[] = [];
   let title = '';
+  const flight: string[] = [];
+  const headings = new Map<string,string>();
+  const emptyPanels = new Map<string,Element>();
+  let hasSerializedParagraphs = false;
   let base = url;
   let baseFound = false;
   const links = new Map<string, string>();
   visit(tree, node => {
     if (!('tagName' in node)) return;
     const tag = node.tagName;
+    if (tag === 'button' && attribute(node, 'aria-expanded') !== undefined &&
+        node.parentNode && 'tagName' in node.parentNode && /^h[1-6]$/.test(node.parentNode.tagName)) {
+      const heading = node.parentNode;
+      const id = attribute(node, 'id') || attribute(heading, 'id');
+      const parent = heading.parentNode;
+      if (parent && 'tagName' in parent && id) {
+        const pair = children(parent);
+        if (pair.length === 2 && pair[0] === heading && attribute(pair[1], 'role') === 'region') {
+          headings.set(id, textOf(heading, true));
+          if (attribute(node, 'aria-expanded') === 'false' && !pair[1].childNodes.length) emptyPanels.set(id, pair[1]);
+        }
+      }
+    }
+    if (tag === 'script' && attribute(node, 'src') === undefined) {
+      const code = node.childNodes.map(child => 'value' in child ? child.value : '').join('').trim();
+      const wrapper = /^self\.__next_f\.push\((\[1,[\s\S]*\])\);?$/.exec(code);
+      if (wrapper) {
+        try {
+          const chunk = JSON.parse(wrapper[1]);
+          if (chunk.length === 2 && typeof chunk[1] === 'string') flight.push(chunk[1]);
+        } catch { /* Ignore non-data scripts. */ }
+      }
+    }
+    if (tag === 'script' && !hasSerializedParagraphs && attribute(node, 'src') === undefined) {
+      const data = node.childNodes.map(child => 'value' in child ? child.value : '').join('');
+      // Hydration data is a readiness signal only. Never cite script contents.
+      hasSerializedParagraphs = /\\u003cp\b[\s\S]*?\\u003cp\b/i.test(data);
+    }
+    if (tag === 'div' && children(node).length === 2) {
+      const [control, region] = children(node);
+      if (control.tagName === 'details' && children(control).length === 1 &&
+          children(control)[0].tagName === 'summary' && attribute(region, 'role') === 'region') {
+        disclosureRegions.add(region);
+      }
+    }
+    if (tag === 'meta' && node.parentNode && 'tagName' in node.parentNode && node.parentNode.tagName === 'head' &&
+        attribute(node, 'http-equiv')?.trim().toLowerCase() === 'refresh') {
+      const content = attribute(node, 'content') ?? '';
+      const redirect = /^\s*0\s*;\s*url\s*=\s*(?:"([^"#]+)"|'([^'#]+)'|([^"'#\s]+))\s*$/i.exec(content);
+      if (redirect) replacements.push(redirect[1] ?? redirect[2] ?? redirect[3]);
+    }
     if (tag === 'script' && attribute(node, 'src') === undefined && attribute(node, 'nomodule') === undefined &&
         !attribute(node, 'type') && node.parentNode && 'tagName' in node.parentNode && ['head', 'body'].includes(node.parentNode.tagName)) {
       const script = node.childNodes.map(child => 'value' in child ? child.value : '').join('').trim();
       const match = /^(?:window\.)?location\.replace\(\s*(['"])([^'"\\\s]+)\1\s*\)\s*;?$/.exec(script);
       if (match) replacements.push(match[2]);
     }
+    if (styledHidden(node) && !disclosureRegions.has(node)) {
+      // Some accordions animate a wrapper around their named panel. Include
+      // only a wrapper whose entire content belongs to that controlled region.
+      const content = children(node).filter(child => child.tagName !== 'style');
+      const panel = content.length === 1 ? content[0] : undefined;
+      if (!panel || attribute(panel, 'role') !== 'region' || !disclosureIds.has(attribute(panel, 'id') ?? '') ||
+          node.childNodes.some(child => 'value' in child && child.value.trim())) return false;
+      disclosureRegions.add(node);
+    }
     if (tag === 'script' || tag === 'style' || tag === 'template' || attribute(node, 'hidden') !== undefined ||
         attribute(node, 'aria-hidden') === 'true') return false;
+    if (tag === 'button' && attribute(node, 'aria-expanded') !== undefined) {
+      const id = attribute(node, 'aria-controls');
+      if (id) disclosureIds.add(id);
+    }
     if (tag === 'title' && !title) title = textOf(node);
-    if (tag === 'main') main ??= node;
+    if (tag === 'main' || attribute(node, 'role') === 'main') main ??= node;
     if (['main', 'div', 'section', 'article'].includes(tag)) {
       const tabs = documentTabs(node);
       if (tabs) {
@@ -125,9 +198,20 @@ export function extractPage(html: string, url: string): ExtractedPage {
       }
     }
     if (tag === 'article') article ??= node;
-    if (tag === 'div' && attribute(node, 'class')?.split(/\s+/).some(token => ['article', 'agreement', 'main'].includes(token))) {
+    if (tag === 'div' && attribute(node, 'class')?.split(/\s+/).some(token => ['article', 'agreement', 'main', 'mainbox'].includes(token))) {
       legacyArticles.push(node);
     }
+    if (tag === 'div') {
+      const tokens = (attribute(node, 'class') ?? '').split(/\s+/);
+      if (tokens.includes('entry-content') || attribute(node, 'id') === 'main-content') entryContents.push(node);
+      if (tokens.includes('details')) contentRoots.push(node);
+      // Rich-text widgets can contain only hydration data until the page renders.
+      // Select their visible DOM, leaving embedded JSON out of the evidence.
+      if (attribute(node, 'data-module')?.toLowerCase() === 'wysiwyg') richTextWidgets.push(node);
+      if ([...tokens, attribute(node, 'id') ?? ''].some(token =>
+        /(?:help|article|agreement|policy|document|terms|disclaimer)[-_]?(?:content|text|preview|wrapper)$/i.test(token))) documentMounts.push(node);
+    }
+    if (tag === 'div' && ['content', 'container'].includes(attribute(node, 'class') ?? '')) proseContainers.push(node);
     if (tag === 'iframe') frames.push(attribute(node, 'src') ?? '');
     const href = attribute(node, 'href');
     if (tag === 'link' && href && node.parentNode && 'tagName' in node.parentNode && node.parentNode.tagName === 'head' &&
@@ -146,28 +230,65 @@ export function extractPage(html: string, url: string): ExtractedPage {
     }
   });
   const paragraphs: Paragraph[] = [];
+  let hasDeferredText = false;
   let section: string | null = null;
+  let pendingHeading: string | null = null;
+  let proseCount = 0;
   let parts: string[] = [];
   function flush() {
     const text = tidy(parts.join(''));
     parts = [];
-    if (text) paragraphs.push({ id: 'p' + (paragraphs.length + 1), section, text });
+    if (text) {
+      paragraphs.push({ id: 'p' + (paragraphs.length + 1), section, text });
+      pendingHeading = null;
+      proseCount++;
+    }
+  }
+  function retainUnusedHeading() {
+    if (pendingHeading) paragraphs.push({ id: 'p' + (paragraphs.length + 1), section: null, text: pendingHeading });
+    pendingHeading = null;
   }
   const legacyArticle = legacyArticles.length === 1 && textOf(legacyArticles[0]).length >= 200 ? legacyArticles[0] : undefined;
   const parentSections = new Map<Element, string | null>();
-  visit(main ?? (article && !tabPanels.has(article) ? article : undefined) ?? legacyArticle ?? tree, node => {
+  // Only use a generic wrapper if it is unique and contains substantial prose.
+  const wrapper = proseContainers.length === 1 ? proseContainers[0] : undefined;
+  const proseRoot = wrapper && textOf(wrapper).length >= 500 ? wrapper : undefined;
+  const contentRoot = contentRoots.length === 1 && textOf(contentRoots[0]).length >= 200 ? contentRoots[0] : undefined;
+  const mount = documentMounts.length === 1 ? documentMounts[0] : undefined;
+  const richText = richTextWidgets.length === 1 ? richTextWidgets[0] : undefined;
+  const entry = entryContents.length === 1 && textOf(entryContents[0]).length >= 500 ? entryContents[0] : undefined;
+  const legalPage = /terms|privacy|agreement|隐私|协议/i.test(title);
+  const published = legalPage && flight.length && (emptyPanels.size || hasSerializedParagraphs)
+    ? publishedContent(flight, headings, url, title) : undefined;
+  for (const [id, panel] of emptyPanels) {
+    const body = published?.panels?.get(id);
+    if (!body) continue;
+    panel.childNodes = parseFragment(body).childNodes;
+    disclosureRegions.add(panel);
+  }
+  visit(main ?? mount ?? (article && !tabPanels.has(article) ? article : undefined) ?? entry ?? legacyArticle ?? contentRoot ?? richText ?? proseRoot ?? tree, node => {
     if ('value' in node && node.nodeName === '#text') parts.push(node.value);
     if (!('tagName' in node)) return;
-    if (omitted.has(node) || skip.has(node.tagName) || (node.tagName === 'form' && isEntryForm(node)) ||
-        attribute(node, 'hidden') !== undefined || attribute(node, 'aria-hidden') === 'true') return false;
+    // An inline action can be part of a clause ("open the cookie preferences
+    // center"). Keep its label when it sits within a sentence.
+    const inlineLabel = node.tagName === 'button' && attribute(node, 'type') === 'button' &&
+      node.parentNode && 'tagName' in node.parentNode && node.parentNode.tagName === 'p' &&
+      node.parentNode.childNodes.some(child => 'value' in child && child.value.trim().length >= 20);
+    if (omitted.has(node) || (skip.has(node.tagName) && !inlineLabel) || (node.tagName === 'form' && isEntryForm(node)) ||
+        (!disclosureRegions.has(node) && (styledHidden(node) || attribute(node, 'hidden') !== undefined || attribute(node, 'aria-hidden') === 'true') &&
+          !disclosureIds.has(attribute(node, 'id') ?? ''))) return false;
     if (tabPanels.has(node)) parentSections.set(node, section);
+    if (attribute(node, 'data-cfemail') && /^\[email\s+protected\]$/i.test(textOf(node))) hasDeferredText = true;
     if (tabTitles.has(node) || /^h[1-6]$/.test(node.tagName)) {
       flush();
-      const heading = textOf(node);
-      if (/^\d+(?:\.\d+)+\s+\S/u.test(heading)) {
+      const heading = textOf(node, true);
+      if (/^\d+(?:\.\d+)+\s+\S/u.test(heading) || /(?:更新|生效|施行|修订)日期\s*[:：为]/u.test(heading)) {
         parts.push(heading);
         flush();
-      } else section = heading || null;
+      } else if (heading) {
+        retainUnusedHeading();
+        section = pendingHeading = heading;
+      }
       return false;
     }
     if (block.has(node.tagName)) flush();
@@ -176,6 +297,8 @@ export function extractPage(html: string, url: string): ExtractedPage {
     if (parentSections.has(node)) section = parentSections.get(node) ?? null;
   });
   flush();
+  if (proseCount) retainUnusedHeading();
+  else paragraphs.length = 0;
   function sameOriginDocument(values: string[]) {
     const target = values.length === 1 && values[0] ? URL.parse(values[0], base) : null;
     if (!target) return;
@@ -186,7 +309,15 @@ export function extractPage(html: string, url: string): ExtractedPage {
   const documentFrame = sameOriginDocument(frames);
   const replacement = sameOriginDocument(replacements);
   const htmlAlternate = sameOriginDocument(alternates);
-  return { url, title: title || new URL(url).hostname, paragraphs, ...(documentFrame && { documentFrame }),
+  const awaitingPublishedProse = hasSerializedParagraphs && /terms|privacy|agreement|隐私|协议/i.test(title) &&
+    !paragraphs.some(paragraph => paragraph.text.length >= 140);
+  if (awaitingPublishedProse && published?.document) {
+    const content = extractPage('<main>' + published.document + '</main>', url);
+    if (content.paragraphs.length) return { ...content, title };
+  }
+  return { url, title: title || new URL(url).hostname, paragraphs, ...(hasDeferredText ? { hasDeferredText: true } : {}),
+    ...(awaitingPublishedProse ? { awaitingPublishedProse: true } : {}),
+    ...(documentFrame && { documentFrame }),
     ...(replacement && { replacement }), ...(htmlAlternate && { htmlAlternate }),
     links: Array.from(links, ([url, label]) => ({ url, label })) };
 }

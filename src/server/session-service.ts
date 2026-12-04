@@ -2,10 +2,10 @@ import { randomUUID } from 'node:crypto';
 import config from '../../config/default.json' with { type: 'json' };
 import type { Analyze } from '../analysis/contracts.ts';
 import { AnalysisError } from '../analysis/errors.ts';
-import type { ErrorResponse } from '../contracts.ts';
+import type { BrowserDocument, BrowserReadOptions, ErrorResponse } from '../contracts.ts';
 import { parseWebUrl } from '../link-import.ts';
 import type { AnalysisService, ServiceResult } from './analysis-service.ts';
-import { analyzeTurn, type Conversation } from './analysis-turn.ts';
+import { analyzeTurn, BrowserReadNeeded, type Conversation } from './analysis-turn.ts';
 import type { PageReader } from './page-reader.ts';
 
 type Limits = typeof config.limits;
@@ -33,7 +33,25 @@ function validate(body: unknown, first: boolean, limits: Limits) {
     if (!url || url.href.length > limits.maxUrlLength) return;
     urls.add(url.href);
   }
-  return { question, urls: [...urls] };
+  const wanted = fields.browserReadUrls ?? [];
+  const docs = fields.browserDocuments ?? [];
+  if (!Array.isArray(wanted) || !Array.isArray(docs) || wanted.length > urls.size || docs.length > urls.size ||
+      (wanted.length && docs.length) || wanted.some(u => !urls.has(u))) return;
+  const browserDocuments: BrowserDocument[] = [];
+  let bytes = 0;
+  for (const doc of docs) {
+    if (!doc || !urls.has(doc.url) || browserDocuments.some(d => d.url === doc.url) ||
+        typeof doc.finalUrl !== 'string' || doc.finalUrl.length > limits.maxUrlLength ||
+        (!parseWebUrl(doc.finalUrl) || (new URL(doc.finalUrl).origin !== new URL(doc.url).origin &&
+          !(doc.authorizedRedirect === true && doc.finalUrl.startsWith('https://')))) || !doc.url.startsWith('https://') ||
+        typeof doc.title !== 'string' || !doc.title.trim() || doc.title.length > 300 ||
+        typeof doc.text !== 'string' || doc.text.trim().length < 200) return;
+    bytes += Buffer.byteLength(doc.text);
+    if (bytes > 512_000) return;
+    browserDocuments.push({ url: doc.url, finalUrl: doc.finalUrl, title: doc.title, text: doc.text,
+      ...(doc.authorizedRedirect === true && { authorizedRedirect: true }) });
+  }
+  return { question, urls: [...urls], browserReadUrls: wanted, browserDocuments };
 }
 
 export function createService(analyze: Analyze, read: PageReader, limits = config.limits): AnalysisService & { close(): void } {
@@ -64,7 +82,7 @@ export function createService(analyze: Analyze, read: PageReader, limits = confi
     if (record) touch(sid!, session!);
     return record;
   }
-  async function run(record: Conversation, request: { question: string; urls: string[] }) {
+  async function run(record: Conversation, request: BrowserReadOptions & { question: string; urls: string[] }) {
     if (record.pending) return fail('ANALYSIS_BUSY');
     const controller = new AbortController();
     record.pending = controller;
@@ -77,7 +95,7 @@ export function createService(analyze: Analyze, read: PageReader, limits = confi
       signal.addEventListener('abort', onAbort, { once: true });
     });
     try {
-      const result = await Promise.race([aborted, analyzeTurn(record, request.question, request.urls, signal, analyze, read, limits)]);
+      const result = await Promise.race([aborted, analyzeTurn(record, request.question, request.urls, signal, analyze, read, limits, request)]);
       signal.throwIfAborted();
       record.materials = result.materials;
       record.byUrl = result.byUrl;
@@ -85,6 +103,8 @@ export function createService(analyze: Analyze, read: PageReader, limits = confi
       return ok(result.answer);
     } catch (error) {
       if (signal.aborted) return fail(signal.reason?.name === 'TimeoutError' ? 'ANALYSIS_TIMEOUT' : 'NOT_FOUND');
+      if (error instanceof BrowserReadNeeded) return { ok: false as const, code: 'BROWSER_READ_NEEDED' as const, urls: error.urls,
+        ...(Object.keys(error.targets).length && { targets: error.targets }) };
       if (error instanceof AnalysisError && error.code === 'MODEL_TIMEOUT') return fail('ANALYSIS_TIMEOUT');
       if (error instanceof AnalysisError && error.code === 'INPUT_TOO_LONG') return fail('INVALID_INPUT');
       return fail('ANALYSIS_FAILED');

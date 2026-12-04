@@ -1,0 +1,2805 @@
+[
+  {
+    "platform": "RiseUp.net",
+    "directoryId": 327,
+    "submitted": "https://riseup.net/en/about-us/policy/privacy-policy",
+    "final": "https://riseup.net/en/about-us/policy/privacy-policy",
+    "title": "Privacy Policy - riseup.net",
+    "category": "后端未返回段落",
+    "status": 200,
+    "error": "ECONNRESET",
+    "visibleLongLines": 19,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Avaaz",
+    "directoryId": 829,
+    "submitted": "https://secure.avaaz.org/en/privacy/",
+    "final": "https://secure.avaaz.org/en/privacy/",
+    "title": "Avaaz - Privacy Policy",
+    "category": "后端未返回段落",
+    "status": 200,
+    "error": "ECONNRESET",
+    "visibleLongLines": 100,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Airbnb",
+    "directoryId": 168,
+    "submitted": "https://www.airbnb.com/terms",
+    "final": "https://www.airbnb.com/help/article/2908",
+    "title": "Loading https://zh.airbnb.com/v2/domain_switch/handoff",
+    "category": "未计入正文核验",
+    "status": 200,
+    "error": "page.evaluate: Execution context was destroyed, most likely because of a navigation",
+    "visibleLongLines": null,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "JustPark",
+    "directoryId": 284,
+    "submitted": "https://www.justpark.com/privacy-policy",
+    "final": "https://www.justpark.com/privacy-policy",
+    "title": "Privacy policy | JustPark",
+    "category": "已返回段落，存在差异",
+    "status": 200,
+    "error": null,
+    "visibleLongLines": 83,
+    "paragraphs": 125,
+    "missing": 0,
+    "outside": 3,
+    "probes": [
+      {
+        "quote": "This Privacy Policy explains how JustP",
+        "id": "p20"
+      },
+      {
+        "quote": "To protect the Service for Business Pu",
+        "id": "p60"
+      },
+      {
+        "quote": "This site is protected by reCAPTCHA an",
+        "id": "p125"
+      }
+    ]
+  },
+  {
+    "platform": "Goguardian",
+    "directoryId": 1625,
+    "submitted": "https://www.goguardian.com/privacy.html",
+    "final": "https://www.goguardian.com/policies/privacy",
+    "title": "Website Privacy Policy",
+    "category": "后端未返回段落",
+    "status": 200,
+    "error": "ECONNRESET",
+    "visibleLongLines": 111,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Billions in Change",
+    "directoryId": 372,
+    "submitted": "https://billionsinchange.com/privacy/",
+    "final": null,
+    "title": null,
+    "category": "未计入正文核验",
+    "status": null,
+    "error": "page.goto: Timeout 16500ms exceeded.",
+    "visibleLongLines": null,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Gfycat",
+    "directoryId": 2491,
+    "submitted": "https://gfycat.com/privacy",
+    "final": null,
+    "title": null,
+    "category": "未计入正文核验",
+    "status": null,
+    "error": "page.goto: net::ERR_CONNECTION_CLOSED at https://gfycat.com/privacy",
+    "visibleLongLines": null,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "E-Poll Surveys",
+    "directoryId": 810,
+    "submitted": "https://www.epollsurveys.com/epoll/clients/privacy.htm#terms",
+    "final": "https://www.epollsurveys.com/epoll/clients/privacy.htm#terms",
+    "title": "请稍候…",
+    "category": "未计入正文核验",
+    "status": 403,
+    "error": "ECONNRESET",
+    "visibleLongLines": 0,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Clario",
+    "directoryId": 3068,
+    "submitted": "https://clario.co/eula/",
+    "final": "https://clario.co/eula/",
+    "title": "EULA | Clario Tech FZCO",
+    "category": "已返回段落，存在差异",
+    "status": 200,
+    "error": null,
+    "visibleLongLines": 87,
+    "paragraphs": 90,
+    "missing": 6,
+    "outside": 0,
+    "probes": [
+      {
+        "quote": "How to Know If Your Phone Is Being Tra",
+        "id": null
+      },
+      {
+        "quote": "To use the App, you must create an acc",
+        "id": "p45"
+      },
+      {
+        "quote": "This site is protected by reCAPTCHA an",
+        "id": null
+      }
+    ]
+  },
+  {
+    "platform": "USA Today",
+    "directoryId": 2888,
+    "submitted": "https://cm.usatoday.com/privacy/?hidebanner=false",
+    "final": "https://cm.usatoday.com/privacy/?hidebanner=false",
+    "title": "USA TODAY",
+    "category": "未计入正文核验",
+    "status": 200,
+    "error": "ECONNRESET",
+    "visibleLongLines": 2,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Ruby Shore Software",
+    "directoryId": 3164,
+    "submitted": "https://www.rubyshore.com/terms-of-use/",
+    "final": "https://www.rubyshore.com/terms-of-use/",
+    "title": "Page Not Found | Ruby Shore Software",
+    "category": "未计入正文核验",
+    "status": 404,
+    "error": "ECONNRESET",
+    "visibleLongLines": 24,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Vidble",
+    "directoryId": 2648,
+    "submitted": "https://vidble.com/termsofservice",
+    "final": "https://vidble.com/termsofservice",
+    "title": "Vidble",
+    "category": "已返回段落，存在差异",
+    "status": 200,
+    "error": null,
+    "visibleLongLines": 26,
+    "paragraphs": 33,
+    "missing": 2,
+    "outside": 1,
+    "probes": [
+      {
+        "quote": "Don't upload copyrighted material, har",
+        "id": "p3"
+      },
+      {
+        "quote": "User's use of Vidble's services is ent",
+        "id": "p16"
+      },
+      {
+        "quote": "© 2026, Vidble terms of service reques",
+        "id": null
+      }
+    ]
+  },
+  {
+    "platform": "Huawei",
+    "directoryId": 1597,
+    "submitted": "https://consumer.huawei.com/en/legal/privacy-policy/",
+    "final": "https://consumer.huawei.com/en/privacy/privacy-statement-huawei/",
+    "title": "Privacy Statement - HUAWEI Global",
+    "category": "后端未返回段落",
+    "status": 200,
+    "error": "ABORT_ERR",
+    "visibleLongLines": 121,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "L'Equipe",
+    "directoryId": 3115,
+    "submitted": "https://www6.lequipe.fr/Fonctions/politique-confidentialite.html",
+    "final": null,
+    "title": null,
+    "category": "未计入正文核验",
+    "status": null,
+    "error": "page.goto: net::ERR_CONNECTION_CLOSED at https://www6.lequipe.fr/Fonctions/politique-confidentialite.html",
+    "visibleLongLines": null,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "PDF24.org",
+    "directoryId": 3401,
+    "submitted": "https://en.pdf24.org/privacy.html",
+    "final": null,
+    "title": null,
+    "category": "未计入正文核验",
+    "status": null,
+    "error": "page.goto: net::ERR_CONNECTION_CLOSED at https://en.pdf24.org/privacy.html",
+    "visibleLongLines": null,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "HideIPVPN",
+    "directoryId": 2860,
+    "submitted": "https://www.hideipvpn.com/terms-of-service/",
+    "final": "https://www.hideipvpn.com/terms-of-service/",
+    "title": "Terms of Service - HideIPVPN services",
+    "category": "后端未返回段落",
+    "status": 200,
+    "error": "ECONNRESET",
+    "visibleLongLines": 43,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Bloomberg L. P.",
+    "directoryId": 2741,
+    "submitted": "https://www.bloomberg.com/notices/tos/",
+    "final": "https://www.bloomberg.com/notices/tos/",
+    "title": "Terms of Service - Bloomberg Notices and Policies",
+    "category": "长行双向匹配",
+    "status": 200,
+    "error": null,
+    "visibleLongLines": 141,
+    "paragraphs": 207,
+    "missing": 0,
+    "outside": 0,
+    "probes": [
+      {
+        "quote": "Telecommunication Terms for Taiwanese ",
+        "id": "p10"
+      },
+      {
+        "quote": "16. Reputational and Operational Consi",
+        "id": null
+      },
+      {
+        "quote": "若用戶有利用本業務從事非法活動者，本公司有權向相關單位檢舉，並有權將之視為拒",
+        "id": "p202"
+      }
+    ]
+  },
+  {
+    "platform": "Outfit7",
+    "directoryId": 2868,
+    "submitted": "https://outfit7.com/eula/en",
+    "final": "https://talkingtomandfriends.com/eula/en",
+    "title": "OUTFIT7 END-USER LICENSE AGREEMENT",
+    "category": "后端未返回段落",
+    "status": 200,
+    "error": "ECONNRESET",
+    "visibleLongLines": 138,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "New Relic",
+    "directoryId": 3221,
+    "submitted": "https://newrelic.com/termsandconditions/privacy",
+    "final": null,
+    "title": null,
+    "category": "未计入正文核验",
+    "status": null,
+    "error": "page.goto: net::ERR_CONNECTION_CLOSED at https://newrelic.com/termsandconditions/privacy",
+    "visibleLongLines": null,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "search.ch",
+    "directoryId": 3123,
+    "submitted": "https://www.search.ch/privacy",
+    "final": "https://search.ch/privacy",
+    "title": "search.ch",
+    "category": "后端未返回段落",
+    "status": 200,
+    "error": "ECONNRESET",
+    "visibleLongLines": 58,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Tory Burch",
+    "directoryId": 233,
+    "submitted": "https://www.toryburch.com/en-us/terms-of-use/content-terms-and-conditions/",
+    "final": "https://www.toryburch.com/en-us/terms-of-use/content-terms-and-conditions/",
+    "title": "Terms of Use | Tory Burch",
+    "category": "已返回段落，存在差异",
+    "status": 200,
+    "error": null,
+    "visibleLongLines": 37,
+    "paragraphs": 50,
+    "missing": 37,
+    "outside": 25,
+    "probes": [
+      {
+        "quote": "These Terms of Use (the “Terms of Use”",
+        "id": null
+      },
+      {
+        "quote": "To exercise the right of withdrawal, y",
+        "id": null
+      },
+      {
+        "quote": "We respect your right to privacy. To s",
+        "id": null
+      }
+    ]
+  },
+  {
+    "platform": "OpenWeatherMap",
+    "directoryId": 1386,
+    "submitted": "https://openweathermap.org/terms",
+    "final": null,
+    "title": null,
+    "category": "未计入正文核验",
+    "status": null,
+    "error": "page.goto: net::ERR_CONNECTION_CLOSED at https://openweathermap.org/terms",
+    "visibleLongLines": null,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "PURE",
+    "directoryId": 208,
+    "submitted": "https://pure.app/content/en/privacy",
+    "final": "https://pure.app/content/en/privacy",
+    "title": "PURE’S PRIVACY POLICY",
+    "category": "后端未返回段落",
+    "status": 200,
+    "error": "ECONNRESET",
+    "visibleLongLines": 145,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "JW Player",
+    "directoryId": 3215,
+    "submitted": "https://www.jwplayer.com/tos/",
+    "final": null,
+    "title": null,
+    "category": "未计入正文核验",
+    "status": null,
+    "error": "page.goto: net::ERR_CONNECTION_CLOSED at https://www.jwplayer.com/tos/",
+    "visibleLongLines": null,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "MyAnimeList",
+    "directoryId": 511,
+    "submitted": "https://myanimelist.net/about/privacy_policy",
+    "final": "https://myanimelist.net/about/privacy_policy",
+    "title": "MyAnimeList.net",
+    "category": "已返回段落，存在差异",
+    "status": 200,
+    "error": null,
+    "visibleLongLines": 175,
+    "paragraphs": 303,
+    "missing": 0,
+    "outside": 30,
+    "probes": [
+      {
+        "quote": "MyAnimeList Co., Ltd. (\"MAL\", \"MyAnime",
+        "id": "p48"
+      },
+      {
+        "quote": "In the preceding twelve (12) months, w",
+        "id": "p181"
+      },
+      {
+        "quote": "If you have any questions, inquires, r",
+        "id": "p282"
+      }
+    ]
+  },
+  {
+    "platform": "Parler",
+    "directoryId": 3206,
+    "submitted": "https://parler.com/terms-of-service",
+    "final": "https://www.parler.com/terms-of-service",
+    "title": "Parler Terms of Service | Parler",
+    "category": "后端未返回段落",
+    "status": 200,
+    "error": "ECONNRESET",
+    "visibleLongLines": 86,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Aternos",
+    "directoryId": 2892,
+    "submitted": "https://aternos.gmbh/en/aternos/privacy",
+    "final": "https://aternos.gmbh/en/aternos/privacy",
+    "title": "Privacy Policy - Aternos | Aternos GmbH",
+    "category": "已返回段落，存在差异",
+    "status": 200,
+    "error": null,
+    "visibleLongLines": 34,
+    "paragraphs": 39,
+    "missing": 4,
+    "outside": 4,
+    "probes": [
+      {
+        "quote": "We take the protection of your data ve",
+        "id": "p2"
+      },
+      {
+        "quote": "Our website uses JavaScript to detect ",
+        "id": "p23"
+      },
+      {
+        "quote": "You are only allowed to agree to this ",
+        "id": "p39"
+      }
+    ]
+  },
+  {
+    "platform": "Goodreads",
+    "directoryId": 165,
+    "submitted": "https://www.goodreads.com/about/privacy",
+    "final": "https://www.goodreads.com/about/privacy",
+    "title": "",
+    "category": "未计入正文核验",
+    "status": 403,
+    "error": "ECONNRESET",
+    "visibleLongLines": 0,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "BECU",
+    "directoryId": 2470,
+    "submitted": "https://becu.org/online-privacy-notice#info-collected",
+    "final": "https://www.becu.org/online-privacy-notice#info-collected",
+    "title": "Online Privacy Notice Summary | BECU",
+    "category": "后端未返回段落",
+    "status": 200,
+    "error": "ECONNRESET",
+    "visibleLongLines": 115,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Ruhrtalradweg.de",
+    "directoryId": 1700,
+    "submitted": "https://www.ruhrtalradweg.de/de/Datenschutz",
+    "final": "https://www.ruhrtalradweg.de/de/datenschutz",
+    "title": "Datenschutz",
+    "category": "后端未返回段落",
+    "status": 200,
+    "error": "ECONNRESET",
+    "visibleLongLines": 224,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "USSeek",
+    "directoryId": 2870,
+    "submitted": "https://usseek.com/Privacy",
+    "final": "https://usseek.com/Privacy",
+    "title": "USSeek Privacy - USSeek",
+    "category": "长行双向匹配",
+    "status": 200,
+    "error": null,
+    "visibleLongLines": 11,
+    "paragraphs": 31,
+    "missing": 0,
+    "outside": 0,
+    "probes": [
+      {
+        "quote": "The privacy of our visitors is of high",
+        "id": "p11"
+      },
+      {
+        "quote": "USSeek has no access to or control ove",
+        "id": "p18"
+      },
+      {
+        "quote": "Company Info | Privacy Policy | Terms ",
+        "id": null
+      }
+    ]
+  },
+  {
+    "platform": "webcompat.com",
+    "directoryId": 2869,
+    "submitted": "https://webcompat.com/privacy",
+    "final": "https://webcompat.com/privacy",
+    "title": "Privacy Policy | webcompat.com",
+    "category": "未计入正文核验",
+    "status": 200,
+    "error": "ECONNRESET",
+    "visibleLongLines": 8,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Icedrive",
+    "directoryId": 3118,
+    "submitted": "https://icedrive.net/legal/privacy-policy",
+    "final": "https://icedrive.net/legal/privacy-policy",
+    "title": "Privacy Policy - Icedrive Legal",
+    "category": "长行双向匹配",
+    "status": 200,
+    "error": null,
+    "visibleLongLines": 23,
+    "paragraphs": 81,
+    "missing": 0,
+    "outside": 0,
+    "probes": [
+      {
+        "quote": "This privacy policy is for this websit",
+        "id": "p15"
+      },
+      {
+        "quote": "Email marketing campaigns published by",
+        "id": "p30"
+      },
+      {
+        "quote": "🎆BLACK FRIDAY IS HERE! Grab Pro FREE,",
+        "id": "p80"
+      }
+    ]
+  },
+  {
+    "platform": "Oxfam",
+    "directoryId": 2908,
+    "submitted": "https://www.oxfam.org/en/privacy-policy",
+    "final": "https://www.oxfam.org/en/privacy-policy",
+    "title": "Privacy Notice | Oxfam International",
+    "category": "长行双向匹配",
+    "status": 200,
+    "error": null,
+    "visibleLongLines": 32,
+    "paragraphs": 51,
+    "missing": 0,
+    "outside": 0,
+    "probes": [
+      {
+        "quote": "Oxfam International respects your priv",
+        "id": "p1"
+      },
+      {
+        "quote": "We may share your information with oth",
+        "id": "p23"
+      },
+      {
+        "quote": "Oxfam International postal address and",
+        "id": "p38"
+      }
+    ]
+  },
+  {
+    "platform": "Identity Guard",
+    "directoryId": 2863,
+    "submitted": "https://www.identityguard.com/legal/privacy-policy",
+    "final": "https://www.aura.com/legal/privacy-policy",
+    "title": "Privacy Policy",
+    "category": "未计入正文核验",
+    "status": 200,
+    "error": "BLOCKED_URL",
+    "visibleLongLines": 149,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Taskulu",
+    "directoryId": 3198,
+    "submitted": "https://taskulu.com/privacy/",
+    "final": "https://taskulu.com/privacy",
+    "title": "Privacy Policy | Taskulu",
+    "category": "后端未返回段落",
+    "status": 200,
+    "error": "ECONNRESET",
+    "visibleLongLines": 25,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "GamingOnLinux",
+    "directoryId": 3403,
+    "submitted": "https://www.gamingonlinux.com/privacy.html",
+    "final": "https://www.gamingonlinux.com/privacy.html",
+    "title": "GamingOnLinux.com Privacy Policy",
+    "category": "已返回段落，存在差异",
+    "status": 200,
+    "error": null,
+    "visibleLongLines": 43,
+    "paragraphs": 51,
+    "missing": 1,
+    "outside": 1,
+    "probes": [
+      {
+        "quote": "You can contact us any time using this",
+        "id": "p3"
+      },
+      {
+        "quote": "Approximate location, derived from you",
+        "id": "p30"
+      },
+      {
+        "quote": "We also recommend DuckDuckGo for your ",
+        "id": "p51"
+      }
+    ]
+  },
+  {
+    "platform": "Chris Glass",
+    "directoryId": 2957,
+    "submitted": "https://chrisglass.com/privacy/",
+    "final": "https://chrisglass.com/privacy/",
+    "title": "No data is collected – Chris Glass",
+    "category": "未计入正文核验",
+    "status": 200,
+    "error": null,
+    "visibleLongLines": 4,
+    "paragraphs": 4,
+    "missing": 0,
+    "outside": 0,
+    "probes": [
+      {
+        "quote": "I’m using Adobe Fonts on this site, bu",
+        "id": "p1"
+      },
+      {
+        "quote": "Previously I’ve used anonymized statis",
+        "id": "p3"
+      },
+      {
+        "quote": "I’ll use this page to inform of any ch",
+        "id": "p4"
+      }
+    ]
+  },
+  {
+    "platform": "mail.ch",
+    "directoryId": 3225,
+    "submitted": "https://mail.ch/en/privacy/",
+    "final": "https://mail.ch/en/privacy/",
+    "title": "mail.ch - Data Protection",
+    "category": "长行双向匹配",
+    "status": 200,
+    "error": null,
+    "visibleLongLines": 56,
+    "paragraphs": 76,
+    "missing": 0,
+    "outside": 0,
+    "probes": [
+      {
+        "quote": "We attach great importance to the secu",
+        "id": null
+      },
+      {
+        "quote": "The Utiq technology can only be activa",
+        "id": "p33"
+      },
+      {
+        "quote": "All rights reserved. ©2015-2026 by mai",
+        "id": "p76"
+      }
+    ]
+  },
+  {
+    "platform": "Next of Windows",
+    "directoryId": 3531,
+    "submitted": "https://www.nextofwindows.com/privacy",
+    "final": "https://www.nextofwindows.com/privacy",
+    "title": "Privacy Policy - Next of Windows",
+    "category": "已返回段落，存在差异",
+    "status": 200,
+    "error": null,
+    "visibleLongLines": 22,
+    "paragraphs": 58,
+    "missing": 0,
+    "outside": 15,
+    "probes": [
+      {
+        "quote": "Our website address is: https://www.ne",
+        "id": "p19"
+      },
+      {
+        "quote": "We have relationships with other compa",
+        "id": "p30"
+      },
+      {
+        "quote": "We regularly scan our systems for pote",
+        "id": "p40"
+      }
+    ]
+  },
+  {
+    "platform": "Magic Earth",
+    "directoryId": 3436,
+    "submitted": "https://www.magicearth.com/privacy/",
+    "final": "https://www.magicearth.com/terms-and-conditions#privacy-policy",
+    "title": "Magic Earth",
+    "category": "后端未返回段落",
+    "status": 200,
+    "error": "ECONNRESET",
+    "visibleLongLines": 41,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "El País",
+    "directoryId": 2544,
+    "submitted": "https://elpais.com/estaticos/politica-privacidad/",
+    "final": "https://elpais.com/info/politica-privacidad/",
+    "title": "EL PAÍS: el periódico global",
+    "category": "未计入正文核验",
+    "status": 200,
+    "error": "LOGIN_REQUIRED",
+    "visibleLongLines": 54,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "DAVx⁵",
+    "directoryId": 3475,
+    "submitted": "https://www.davx5.com/privacy ",
+    "final": "https://www.davx5.com/privacy",
+    "title": "Privacy policy",
+    "category": "后端未返回段落",
+    "status": 200,
+    "error": "ECONNRESET",
+    "visibleLongLines": 27,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Kickstarter",
+    "directoryId": 362,
+    "submitted": "https://www.kickstarter.com/privacy?ref=global-footer",
+    "final": "https://www.kickstarter.com/privacy?ref=global-footer",
+    "title": "请稍候…",
+    "category": "未计入正文核验",
+    "status": 403,
+    "error": "ECONNRESET",
+    "visibleLongLines": 0,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "ctrlaltdev",
+    "directoryId": 1802,
+    "submitted": "https://ctrlalt.dev/privacy.txt",
+    "final": "https://ctrlalt.dev/privacy.txt",
+    "title": "CTRL ALT DEV",
+    "category": "未计入正文核验",
+    "status": 404,
+    "error": "FETCH_FAILED",
+    "visibleLongLines": 0,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Flipboard",
+    "directoryId": 3534,
+    "submitted": "https://about.flipboard.com/privacy/",
+    "final": "https://about.flipboard.com/privacy-policy/",
+    "title": "Privacy Policy - About Flipboard",
+    "category": "已返回段落，存在差异",
+    "status": 200,
+    "error": null,
+    "visibleLongLines": 97,
+    "paragraphs": 20,
+    "missing": 97,
+    "outside": 7,
+    "probes": [
+      {
+        "quote": "Privacy and data protection are import",
+        "id": null
+      },
+      {
+        "quote": "To comply with the law, to protect our",
+        "id": null
+      },
+      {
+        "quote": "We have appointed Prighter Group with ",
+        "id": null
+      }
+    ]
+  },
+  {
+    "platform": "Web of Trust",
+    "directoryId": 3187,
+    "submitted": "https://www.mywot.com/terms",
+    "final": "https://www.mywot.com/terms",
+    "title": "ERROR: The request could not be satisfied",
+    "category": "未计入正文核验",
+    "status": 403,
+    "error": null,
+    "visibleLongLines": 3,
+    "paragraphs": 55,
+    "missing": 3,
+    "outside": 33,
+    "probes": [
+      {
+        "quote": "Request blocked. We can't connect to t",
+        "id": null
+      },
+      {
+        "quote": "If you provide content to customers th",
+        "id": null
+      },
+      {
+        "quote": "Request ID: KFJFHgECaMAJV8akerbGh-w1xJ",
+        "id": null
+      }
+    ]
+  },
+  {
+    "platform": "The Markup",
+    "directoryId": 2377,
+    "submitted": "https://themarkup.org/privacy",
+    "final": "https://themarkup.org/privacy",
+    "title": "Privacy Policy – The Markup",
+    "category": "后端未返回段落",
+    "status": 200,
+    "error": "ECONNRESET",
+    "visibleLongLines": 73,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Asus",
+    "directoryId": 2562,
+    "submitted": "https://www.asus.com/Terms_of_Use_Notice_Privacy_Policy/Official-Site/",
+    "final": "https://www.asus.com/terms_of_use_notice_privacy_policy/official-site/",
+    "title": "Terms of Use Notice / Privacy Policy - Terms of Use Notice - Official Site",
+    "category": "已返回段落，存在差异",
+    "status": 200,
+    "error": null,
+    "visibleLongLines": 45,
+    "paragraphs": 165,
+    "missing": 0,
+    "outside": 33,
+    "probes": [
+      {
+        "quote": "ALL PRODUCTS AND SERVICES (“SERVICE”) ",
+        "id": "p7"
+      },
+      {
+        "quote": "YOU may view and change YOUR registrat",
+        "id": "p53"
+      },
+      {
+        "quote": "Updated March 04, 2015 by ASUS Legal A",
+        "id": "p104"
+      }
+    ]
+  },
+  {
+    "platform": "ABCya",
+    "directoryId": 2721,
+    "submitted": "https://www.abcya.com/terms/",
+    "final": "https://www.abcya.com/terms",
+    "title": "Terms of Use • ABCya!",
+    "category": "已返回段落，存在差异",
+    "status": 200,
+    "error": null,
+    "visibleLongLines": 111,
+    "paragraphs": 140,
+    "missing": 0,
+    "outside": 1,
+    "probes": [
+      {
+        "quote": "Thank you for your interest in using t",
+        "id": "p1"
+      },
+      {
+        "quote": "8 CRR-NY § 121.3(c)(1) the exclusive p",
+        "id": "p63"
+      },
+      {
+        "quote": "ABCya uses cookies in order to offer t",
+        "id": "p140"
+      }
+    ]
+  },
+  {
+    "platform": "Mattermost",
+    "directoryId": 2994,
+    "submitted": "https://mattermost.com/terms-of-use/",
+    "final": null,
+    "title": null,
+    "category": "未计入正文核验",
+    "status": null,
+    "error": "page.goto: net::ERR_CONNECTION_CLOSED at https://mattermost.com/terms-of-use/",
+    "visibleLongLines": null,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "PrivacyWall",
+    "directoryId": 3343,
+    "submitted": "https://www.privacywall.org/privacy/",
+    "final": null,
+    "title": null,
+    "category": "未计入正文核验",
+    "status": null,
+    "error": "page.goto: net::ERR_CONNECTION_CLOSED at https://www.privacywall.org/privacy/",
+    "visibleLongLines": null,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Deezer",
+    "directoryId": 2516,
+    "submitted": "https://www.deezer.com/legal/personal-datas",
+    "final": "https://www.deezer.com/legal/personal-datas",
+    "title": "Deezer - Personal data",
+    "category": "未计入正文核验",
+    "status": 200,
+    "error": "ECONNRESET",
+    "visibleLongLines": 81,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "hide.me VPN",
+    "directoryId": 2671,
+    "submitted": "https://hide.me/en/privacy",
+    "final": "https://hide.me/en/privacy",
+    "title": "Privacy Policy | hide.me",
+    "category": "长行双向匹配",
+    "status": 200,
+    "error": null,
+    "visibleLongLines": 92,
+    "paragraphs": 104,
+    "missing": 0,
+    "outside": 0,
+    "probes": [
+      {
+        "quote": "eVenture Ltd. (\"us\", \"we\", or \"our\") o",
+        "id": "p2"
+      },
+      {
+        "quote": "Whenever made possible, you can update",
+        "id": "p45"
+      },
+      {
+        "quote": "Every cent back within 30 days if prem",
+        "id": "p102"
+      }
+    ]
+  },
+  {
+    "platform": "Among Us",
+    "directoryId": 2995,
+    "submitted": "https://among-us.io/privacy-policy/",
+    "final": "https://among-us.io/privacy-policy/",
+    "title": "Privacy Policy - Among Us",
+    "category": "已返回段落，存在差异",
+    "status": 200,
+    "error": null,
+    "visibleLongLines": 79,
+    "paragraphs": 103,
+    "missing": 10,
+    "outside": 7,
+    "probes": [
+      {
+        "quote": "At Among Us (“ Among Us”, “we,” “us,” ",
+        "id": "p2"
+      },
+      {
+        "quote": "We do not intentionally gather Persona",
+        "id": "p54"
+      },
+      {
+        "quote": "Copyright © 2021 Among Us | All Rights",
+        "id": null
+      }
+    ]
+  },
+  {
+    "platform": "OneSignal",
+    "directoryId": 3144,
+    "submitted": "https://onesignal.com/privacy_policy",
+    "final": "https://onesignal.com/privacy_policy",
+    "title": "Privacy Policy - OneSignal",
+    "category": "后端未返回段落",
+    "status": 200,
+    "error": "ECONNRESET",
+    "visibleLongLines": 244,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "StrongVPN",
+    "directoryId": 2673,
+    "submitted": "https://strongvpn.com/privacy-policy/",
+    "final": "https://strongvpn.com/privacy-policy/",
+    "title": "Privacy Policy | StrongVPN",
+    "category": "后端未返回段落",
+    "status": 200,
+    "error": "ECONNRESET",
+    "visibleLongLines": 87,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Fight for the Future",
+    "directoryId": 178,
+    "submitted": "https://www.fightforthefuture.org/privacy/",
+    "final": "https://www.fightforthefuture.org/privacy/",
+    "title": "Privacy Policy",
+    "category": "长行双向匹配",
+    "status": 200,
+    "error": null,
+    "visibleLongLines": 46,
+    "paragraphs": 54,
+    "missing": 0,
+    "outside": 0,
+    "probes": [
+      {
+        "quote": "Fight for the Future and Fight for the",
+        "id": "p1"
+      },
+      {
+        "quote": "Fight for the Future may also share pe",
+        "id": "p22"
+      },
+      {
+        "quote": "Your credit card information will be u",
+        "id": "p54"
+      }
+    ]
+  },
+  {
+    "platform": "Pinterest",
+    "directoryId": 175,
+    "submitted": "https://policy.pinterest.com/en/privacy-policy",
+    "final": "https://policy.pinterest.com/en/privacy-policy",
+    "title": "Privacy Policy | Pinterest Policy",
+    "category": "后端未返回段落",
+    "status": 200,
+    "error": "ECONNRESET",
+    "visibleLongLines": 85,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "online-convert",
+    "directoryId": 218,
+    "submitted": "https://www.online-convert.com/privacy",
+    "final": "https://www.online-convert.com/privacy",
+    "title": "Privacy Policy",
+    "category": "后端未返回段落",
+    "status": 200,
+    "error": "ECONNRESET",
+    "visibleLongLines": 284,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "SigFig",
+    "directoryId": 213,
+    "submitted": "https://www.sigfig.com/site/#/tos/",
+    "final": "https://www.sigfig.com/site/#/tos",
+    "title": "The easiest way to manage & improve your investments | Free online personal finance investment software",
+    "category": "后端未返回段落",
+    "status": 200,
+    "error": "ECONNRESET",
+    "visibleLongLines": 147,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Dell",
+    "directoryId": 228,
+    "submitted": "https://www.dell.com/learn/us/en/uscorp1/terms-of-sale",
+    "final": "https://www.dell.com/learn/us/en/uscorp1/terms-of-sale",
+    "title": "Access Denied",
+    "category": "未计入正文核验",
+    "status": 403,
+    "error": "ECONNRESET",
+    "visibleLongLines": 3,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "fruux",
+    "directoryId": 290,
+    "submitted": "https://fruux.com/terms-of-service/",
+    "final": "https://fruux.com/terms-of-service/",
+    "title": "fruux | terms of service",
+    "category": "已返回段落，存在差异",
+    "status": 200,
+    "error": null,
+    "visibleLongLines": 11,
+    "paragraphs": 36,
+    "missing": 0,
+    "outside": 2,
+    "probes": [
+      {
+        "quote": "schedule an event Works with Pricing D",
+        "id": null
+      },
+      {
+        "quote": "By using our website and/or software/s",
+        "id": "p12"
+      },
+      {
+        "quote": "If provisions in our terms are totally",
+        "id": "p17"
+      }
+    ]
+  },
+  {
+    "platform": "webSaver",
+    "directoryId": 268,
+    "submitted": "https://websaver.ca/en_ca/privacy-policy/",
+    "final": "https://websaver.ca/en_ca/privacy-policy/",
+    "title": "webSaver - Canadian Coupons and Printable Coupons",
+    "category": "后端未返回段落",
+    "status": 200,
+    "error": "ECONNRESET",
+    "visibleLongLines": 28,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Daybreak Game Company",
+    "directoryId": 242,
+    "submitted": "https://www.daybreakgames.com/terms-of-service?locale=en_US",
+    "final": "https://www.daybreakgames.com/terms-of-service?locale=en_US",
+    "title": "Terms of Service | Daybreak Game Company",
+    "category": "后端未返回段落",
+    "status": 200,
+    "error": "ECONNRESET",
+    "visibleLongLines": 104,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "WeTransfer",
+    "directoryId": 214,
+    "submitted": "https://wetransfer.com/legal/terms",
+    "final": "https://wetransfer.com/explore/legal/terms",
+    "title": "Terms of Service",
+    "category": "未计入正文核验",
+    "status": 200,
+    "error": "TEXT_UNAVAILABLE",
+    "visibleLongLines": 0,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Prezi",
+    "directoryId": 2428,
+    "submitted": "https://prezi.com/legal-new/terms-of-service/",
+    "final": "https://prezi.com/legal/terms-of-service/",
+    "title": "Terms of Service | Prezi",
+    "category": "后端未返回段落",
+    "status": 200,
+    "error": "ECONNRESET",
+    "visibleLongLines": 129,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Etsy",
+    "directoryId": 243,
+    "submitted": "https://www.etsy.com/legal/privacy",
+    "final": null,
+    "title": null,
+    "category": "未计入正文核验",
+    "status": null,
+    "error": "page.goto: net::ERR_CONNECTION_CLOSED at https://www.etsy.com/legal/privacy",
+    "visibleLongLines": null,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Diigo",
+    "directoryId": 250,
+    "submitted": "https://www.diigo.com/privacy",
+    "final": null,
+    "title": null,
+    "category": "未计入正文核验",
+    "status": null,
+    "error": "page.goto: net::ERR_CONNECTION_CLOSED at https://www.diigo.com/privacy",
+    "visibleLongLines": null,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Envato",
+    "directoryId": 245,
+    "submitted": "https://envato.com/privacy/",
+    "final": null,
+    "title": null,
+    "category": "未计入正文核验",
+    "status": null,
+    "error": "page.goto: net::ERR_CONNECTION_CLOSED at https://envato.com/privacy/",
+    "visibleLongLines": null,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Status.net",
+    "directoryId": 248,
+    "submitted": "https://status.net/articles/privacy-policy/",
+    "final": null,
+    "title": null,
+    "category": "未计入正文核验",
+    "status": null,
+    "error": "page.goto: net::ERR_CONNECTION_CLOSED at https://status.net/articles/privacy-policy/",
+    "visibleLongLines": null,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Foursquare",
+    "directoryId": 251,
+    "submitted": "https://foursquare.com/legal/privacy-center/foursquare-privacy-policy-consumer-services/",
+    "final": null,
+    "title": null,
+    "category": "未计入正文核验",
+    "status": null,
+    "error": "page.goto: net::ERR_CONNECTION_CLOSED at https://foursquare.com/legal/privacy-center/foursquare-privacy-policy-consumer-services/",
+    "visibleLongLines": null,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "badoo",
+    "directoryId": 364,
+    "submitted": "https://badoo.com/privacy/",
+    "final": "https://badoo.com/privacy/",
+    "title": "Badooプライバシーポリシー",
+    "category": "未计入正文核验",
+    "status": 200,
+    "error": null,
+    "visibleLongLines": 0,
+    "paragraphs": 1,
+    "missing": 0,
+    "outside": 1,
+    "probes": []
+  },
+  {
+    "platform": "1fichier.com",
+    "directoryId": 360,
+    "submitted": "https://img.1fichier.com/2026-02-01-CGU-en.pdf",
+    "final": "https://img.1fichier.com/2026-02-01-CGU-en.pdf",
+    "title": "",
+    "category": "未计入正文核验",
+    "status": 200,
+    "error": "TEXT_UNAVAILABLE",
+    "visibleLongLines": 0,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Let's Encrypt",
+    "directoryId": 484,
+    "submitted": "https://letsencrypt.org/privacy/",
+    "final": "https://letsencrypt.org/privacy/",
+    "title": "Let’s Encrypt Privacy Policy - Let's Encrypt",
+    "category": "长行双向匹配",
+    "status": 200,
+    "error": null,
+    "visibleLongLines": 43,
+    "paragraphs": 45,
+    "missing": 0,
+    "outside": 0,
+    "probes": [
+      {
+        "quote": "The Let’s Encrypt Privacy Policy descr",
+        "id": "p2"
+      },
+      {
+        "quote": "In addition, we reserve the right, sol",
+        "id": "p21"
+      },
+      {
+        "quote": "For more information, or to report a p",
+        "id": "p45"
+      }
+    ]
+  },
+  {
+    "platform": "Xfinity",
+    "directoryId": 489,
+    "submitted": "https://www.xfinity.com/privacy/policy",
+    "final": "https://www.xfinity.com/privacy/policy",
+    "title": "Access Denied",
+    "category": "未计入正文核验",
+    "status": 403,
+    "error": "LOGIN_REQUIRED",
+    "visibleLongLines": 3,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "NPR",
+    "directoryId": 359,
+    "submitted": "https://text.npr.org/179878450",
+    "final": "https://text.npr.org/179878450",
+    "title": "NPR Online Privacy Policy",
+    "category": "后端未返回段落",
+    "status": 200,
+    "error": "ECONNRESET",
+    "visibleLongLines": 131,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "ZoomInfo",
+    "directoryId": 500,
+    "submitted": "https://www.zoominfo.com/about-zoominfo/privacy-policy",
+    "final": "https://www.zoominfo.com/about-zoominfo/privacy-policy?__cf_chl_rt_tk=xBu1l5t8umzUT6VYmxJxfwH3kPaT7y_E9QblcdztYkc-1796393488-1.0.1.1-udXBjZ19kpK4qAeCbqlzPWszCS3xMMOAT_1P00jgWYw",
+    "title": "请稍候…",
+    "category": "未计入正文核验",
+    "status": 403,
+    "error": "LOGIN_REQUIRED",
+    "visibleLongLines": 0,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Kik",
+    "directoryId": 358,
+    "submitted": "https://www.kik.com/privacy-policy/",
+    "final": "https://kik.com/privacy-policy/",
+    "title": "Kik - Privacy Policy",
+    "category": "后端未返回段落",
+    "status": 200,
+    "error": "ECONNRESET",
+    "visibleLongLines": 192,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Pluralsight",
+    "directoryId": 485,
+    "submitted": "https://www.pluralsight.com/privacy",
+    "final": "https://legal.pluralsight.com/policies?name=privacy-notice",
+    "title": "Pluralsight Privacy Center",
+    "category": "未计入正文核验",
+    "status": 200,
+    "error": "BLOCKED_URL",
+    "visibleLongLines": 0,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "npm",
+    "directoryId": 719,
+    "submitted": "https://docs.npmjs.com/policies/privacy",
+    "final": "https://docs.npmjs.com/policies/privacy/",
+    "title": "Privacy Questions and Answers | npm Docs",
+    "category": "未计入正文核验",
+    "status": 200,
+    "error": "ECONNRESET",
+    "visibleLongLines": 135,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Washington Post",
+    "directoryId": 989,
+    "submitted": "https://www.washingtonpost.com/privacy-policy/2011/11/18/gIQASIiaiN_story.html",
+    "final": null,
+    "title": null,
+    "category": "未计入正文核验",
+    "status": null,
+    "error": "page.goto: net::ERR_HTTP2_PROTOCOL_ERROR at https://www.washingtonpost.com/privacy-policy/2011/11/18/gIQASIiaiN_story.html",
+    "visibleLongLines": null,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Brainly",
+    "directoryId": 1007,
+    "submitted": "https://brainly.com/pages/privacy_policy",
+    "final": "https://brainly.com/pages/privacy_policy",
+    "title": "请稍候…",
+    "category": "未计入正文核验",
+    "status": 403,
+    "error": "ECONNRESET",
+    "visibleLongLines": 0,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "StoreMoreStore",
+    "directoryId": 725,
+    "submitted": "https://www.storemorestore.com/terms_privacy.asp",
+    "final": "https://storemorestore.com/terms_privacy.asp",
+    "title": "Attention Required! | Cloudflare",
+    "category": "未计入正文核验",
+    "status": 403,
+    "error": "ECONNRESET",
+    "visibleLongLines": 3,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Patreon",
+    "directoryId": 1010,
+    "submitted": "https://www.patreon.com/privacy",
+    "final": "https://privacy.patreon.com/",
+    "title": "Patreon Privacy Center",
+    "category": "未计入正文核验",
+    "status": 200,
+    "error": "BLOCKED_URL",
+    "visibleLongLines": 0,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Fiverr",
+    "directoryId": 1013,
+    "submitted": "https://www.fiverr.com/privacy-policy",
+    "final": "https://www.fiverr.com/privacy-policy",
+    "title": "It needs a human touch",
+    "category": "未计入正文核验",
+    "status": 403,
+    "error": null,
+    "visibleLongLines": 5,
+    "paragraphs": 55,
+    "missing": 5,
+    "outside": 37,
+    "probes": [
+      {
+        "quote": "Complete the task and we'll get you ri",
+        "id": null
+      },
+      {
+        "quote": "Clear your browser's cache and cookies",
+        "id": null
+      },
+      {
+        "quote": "traceId: e3c57a0ab850471bb3e59e9faf092",
+        "id": null
+      }
+    ]
+  },
+  {
+    "platform": "The VG Resource",
+    "directoryId": 1430,
+    "submitted": "https://www.spriters-resource.com/page/privacy/",
+    "final": "https://www.spriters-resource.com/page/privacy/?__cf_chl_rt_tk=cTEHUBBSGD7ra4bMkWULlz9M6nX1zp9OtGhunftwjzU-1796393503-1.0.1.1-KCGHNQnMlpNiElMRKFs2M3Fty6J7Ve6zwNozCQ21kBQ",
+    "title": "请稍候…",
+    "category": "未计入正文核验",
+    "status": 403,
+    "error": "LOGIN_REQUIRED",
+    "visibleLongLines": 0,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Mason Bee",
+    "directoryId": 1442,
+    "submitted": "https://masonbee.nz/privacy-policy/",
+    "final": "https://masonbee.nz/privacy-policy/",
+    "title": "masonbee.nz",
+    "category": "未计入正文核验",
+    "status": 200,
+    "error": null,
+    "visibleLongLines": 0,
+    "paragraphs": 1,
+    "missing": 0,
+    "outside": 1,
+    "probes": []
+  },
+  {
+    "platform": "AeroBase Group",
+    "directoryId": 1425,
+    "submitted": "https://aerobasegroup.com/privacy",
+    "final": "https://aerobasegroup.com/privacy",
+    "title": "Privacy Policy | AeroBase Group, Inc.",
+    "category": "已返回段落，存在差异",
+    "status": 200,
+    "error": null,
+    "visibleLongLines": 25,
+    "paragraphs": 118,
+    "missing": 0,
+    "outside": 11,
+    "probes": [
+      {
+        "quote": "This Privacy Policy governs the manner",
+        "id": "p40"
+      },
+      {
+        "quote": "We adopt appropriate data collection, ",
+        "id": "p58"
+      },
+      {
+        "quote": "All product and company names are trad",
+        "id": "p112"
+      }
+    ]
+  },
+  {
+    "platform": "PythonAnywhere",
+    "directoryId": 1445,
+    "submitted": "https://www.pythonanywhere.com/privacy_v2/",
+    "final": "https://www.pythonanywhere.com/privacy_v2/",
+    "title": "Privacy and Cookies Policy: PythonAnywhere",
+    "category": "后端未返回段落",
+    "status": 200,
+    "error": "ECONNRESET",
+    "visibleLongLines": 43,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "remove.bg",
+    "directoryId": 1439,
+    "submitted": "https://www.remove.bg/privacy",
+    "final": "https://www.remove.bg/zh/privacy",
+    "title": "Privacy Policy - remove.bg",
+    "category": "已返回段落，存在差异",
+    "status": 200,
+    "error": null,
+    "visibleLongLines": 49,
+    "paragraphs": 63,
+    "missing": 3,
+    "outside": 6,
+    "probes": [
+      {
+        "quote": "remove.bg的抠图功能即将转移到Canva可画。从欧洲中部时间2026",
+        "id": null
+      },
+      {
+        "quote": "2.3 Data processing for direct marketi",
+        "id": "p28"
+      },
+      {
+        "quote": "Our local representative in the United",
+        "id": "p63"
+      }
+    ]
+  },
+  {
+    "platform": "BetterHelp",
+    "directoryId": 1012,
+    "submitted": "https://www.betterhelp.com/privacy/",
+    "final": "https://www.betterhelp.com/privacy/",
+    "title": "",
+    "category": "未计入正文核验",
+    "status": 202,
+    "error": "TEXT_UNAVAILABLE",
+    "visibleLongLines": 0,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Lydia",
+    "directoryId": 1626,
+    "submitted": "https://yourlifeyourdata.com/privacy-policy",
+    "final": null,
+    "title": null,
+    "category": "未计入正文核验",
+    "status": null,
+    "error": "page.goto: net::ERR_CERT_AUTHORITY_INVALID at https://yourlifeyourdata.com/privacy-policy",
+    "visibleLongLines": null,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "A Mighty Girl",
+    "directoryId": 1632,
+    "submitted": "https://www.amightygirl.com/privacy-policy",
+    "final": "https://www.amightygirl.com/privacy-policy",
+    "title": "请稍候…",
+    "category": "未计入正文核验",
+    "status": 403,
+    "error": "ECONNRESET",
+    "visibleLongLines": 0,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Custom Ink",
+    "directoryId": 1809,
+    "submitted": "https://www.customink.com/about/privacy",
+    "final": "https://www.customink.com/about/privacy",
+    "title": "Privacy Policy",
+    "category": "长行双向匹配",
+    "status": 200,
+    "error": null,
+    "visibleLongLines": 75,
+    "paragraphs": 82,
+    "missing": 0,
+    "outside": 0,
+    "probes": [
+      {
+        "quote": "CustomInk, LLC (\"Custom Ink\", “we” or ",
+        "id": "p2"
+      },
+      {
+        "quote": "If you are a resident of the European ",
+        "id": "p41"
+      },
+      {
+        "quote": "Click here for privacy data deletion a",
+        "id": "p82"
+      }
+    ]
+  },
+  {
+    "platform": "Honey",
+    "directoryId": 1629,
+    "submitted": "https://www.joinhoney.com/privacy",
+    "final": "https://www.joinhoney.com/privacy",
+    "title": "Honey",
+    "category": "未计入正文核验",
+    "status": 200,
+    "error": "ECONNRESET",
+    "visibleLongLines": 0,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Read the Docs Community",
+    "directoryId": 1621,
+    "submitted": "https://docs.readthedocs.io/en/stable/privacy-policy.html",
+    "final": "https://docs.readthedocs.com/platform/stable/privacy-policy.html",
+    "title": "Privacy Policy — Read the Docs user documentation",
+    "category": "后端未返回段落",
+    "status": 200,
+    "error": "BLOCKED_URL",
+    "visibleLongLines": 70,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Notion",
+    "directoryId": 1817,
+    "submitted": "https://www.notion.so/Privacy-Policy-3468d120cf614d4c9014c09f6adc9091",
+    "final": "https://app.notion.com/p/Privacy-Policy-3468d120cf614d4c9014c09f6adc9091?__dm_a=1",
+    "title": "Notion",
+    "category": "未计入正文核验",
+    "status": 200,
+    "error": "ECONNRESET",
+    "visibleLongLines": 0,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Mycroft AI",
+    "directoryId": 1824,
+    "submitted": "https://mycroft.ai/embed-privacy-policy/",
+    "final": "https://community.openconversational.ai/embed-privacy-policy/",
+    "title": "找不到页面 - Open Source Conversational AI Community",
+    "category": "未计入正文核验",
+    "status": 404,
+    "error": "BLOCKED_URL",
+    "visibleLongLines": 4,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "INKR",
+    "directoryId": 2019,
+    "submitted": "https://inkr.com/privacy",
+    "final": "https://inkr.com/privacy",
+    "title": "Privacy",
+    "category": "已返回段落，存在差异",
+    "status": 200,
+    "error": null,
+    "visibleLongLines": 71,
+    "paragraphs": 104,
+    "missing": 2,
+    "outside": 2,
+    "probes": [
+      {
+        "quote": "INKR Global PTE Limited (\"INKR\", \"we\",",
+        "id": "p3"
+      },
+      {
+        "quote": "4.5. With your consent: In addition to",
+        "id": "p42"
+      },
+      {
+        "quote": "Any disputes concerning this Privacy P",
+        "id": "p86"
+      }
+    ]
+  },
+  {
+    "platform": "Speaky",
+    "directoryId": 1831,
+    "submitted": "https://www.speaky.com/privacy/",
+    "final": "https://www.speaky.com/privacy-policy/",
+    "title": "Privacy Policy – Speaky",
+    "category": "长行双向匹配",
+    "status": 200,
+    "error": null,
+    "visibleLongLines": 76,
+    "paragraphs": 128,
+    "missing": 0,
+    "outside": 0,
+    "probes": [
+      {
+        "quote": "Speaky is a language exchange platform",
+        "id": "p4"
+      },
+      {
+        "quote": "We may share information with carefull",
+        "id": "p83"
+      },
+      {
+        "quote": "If you are not satisfied with our resp",
+        "id": "p125"
+      }
+    ]
+  },
+  {
+    "platform": "Disroot",
+    "directoryId": 1826,
+    "submitted": "https://disroot.org/en/privacy_policy",
+    "final": "https://disroot.org/privacy_policy",
+    "title": "Privacy Policy | Disroot.org",
+    "category": "已返回段落，存在差异",
+    "status": 200,
+    "error": null,
+    "visibleLongLines": 134,
+    "paragraphs": 137,
+    "missing": 0,
+    "outside": 1,
+    "probes": [
+      {
+        "quote": "This document has been originally writ",
+        "id": "p2"
+      },
+      {
+        "quote": "We do not collect any other personal d",
+        "id": "p64"
+      },
+      {
+        "quote": "September, 2022: update XMPP informati",
+        "id": "p132"
+      }
+    ]
+  },
+  {
+    "platform": "Open Knowledge Foundation",
+    "directoryId": 2183,
+    "submitted": "https://okfn.org/privacy-policy/",
+    "final": "https://okfn.org/en/privacy-policy/",
+    "title": "Privacy policy – Open Knowledge Foundation",
+    "category": "已返回段落，存在差异",
+    "status": 200,
+    "error": null,
+    "visibleLongLines": 38,
+    "paragraphs": 33,
+    "missing": 5,
+    "outside": 0,
+    "probes": [
+      {
+        "quote": "The Open Knowledge Foundation is a not",
+        "id": "p1"
+      },
+      {
+        "quote": "Our policy is only to release the data",
+        "id": "p21"
+      },
+      {
+        "quote": "Open Knowledge is part of the Digital ",
+        "id": null
+      }
+    ]
+  },
+  {
+    "platform": "EBSCO",
+    "directoryId": 2191,
+    "submitted": "https://more.ebsco.com/privacy-policy",
+    "final": "https://legal.ebsco.com/privacy-policy",
+    "title": "Privacy Policy | EBSCO Legal",
+    "category": "后端未返回段落",
+    "status": 200,
+    "error": "BLOCKED_URL",
+    "visibleLongLines": 102,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Transifex",
+    "directoryId": 2023,
+    "submitted": "https://www.transifex.com/legal/terms/",
+    "final": "https://www.transifex.com/legal/terms/",
+    "title": "Terms of Service | Transifex",
+    "category": "已返回段落，存在差异",
+    "status": 200,
+    "error": null,
+    "visibleLongLines": 76,
+    "paragraphs": 91,
+    "missing": 0,
+    "outside": 3,
+    "probes": [
+      {
+        "quote": "Limitations on Reverse Engineering & M",
+        "id": null
+      },
+      {
+        "quote": "You shall indemnify, defend, and hold ",
+        "id": "p49"
+      },
+      {
+        "quote": "The provisions of these Terms apply eq",
+        "id": "p91"
+      }
+    ]
+  },
+  {
+    "platform": "Creative Commons",
+    "directoryId": 2031,
+    "submitted": "https://creativecommons.org/privacy/",
+    "final": "https://creativecommons.org/privacy/",
+    "title": "Creative Commons Privacy Policy - Creative Commons",
+    "category": "后端未返回段落",
+    "status": 200,
+    "error": "ECONNRESET",
+    "visibleLongLines": 68,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Bose",
+    "directoryId": 2030,
+    "submitted": "https://www.bose.com/en_us/legal/privacy_policy.html",
+    "final": "https://www.bose.com/legal/privacy-policy",
+    "title": "Privacy Policy | Bose",
+    "category": "后端未返回段落",
+    "status": 200,
+    "error": "LOGIN_REQUIRED",
+    "visibleLongLines": 96,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Red Pocket",
+    "directoryId": 2364,
+    "submitted": "https://www.redpocket.com/privacy",
+    "final": "https://www.redpocket.com/privacy",
+    "title": "Attention Required! | Cloudflare",
+    "category": "未计入正文核验",
+    "status": 403,
+    "error": "LOGIN_REQUIRED",
+    "visibleLongLines": 3,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Women Also Know Stuff",
+    "directoryId": 2358,
+    "submitted": "https://womenalsoknowstuff.com",
+    "final": "https://womenalsoknowstuff.com/",
+    "title": "Women Also Know Stuff",
+    "category": "未计入正文核验",
+    "status": 200,
+    "error": "ECONNRESET",
+    "visibleLongLines": 3,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Pirate Party Australia",
+    "directoryId": 2193,
+    "submitted": "https://pirateparty.org.au/privacy/",
+    "final": "https://pirateparty.org.au/privacy/",
+    "title": "403 Forbidden",
+    "category": "未计入正文核验",
+    "status": 403,
+    "error": "LOGIN_REQUIRED",
+    "visibleLongLines": 1,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "YTMP3.CC",
+    "directoryId": 2356,
+    "submitted": "https://ytmp3.cc/privacy-policy/",
+    "final": "https://ytmp3.cc/privacy-policy/",
+    "title": "410 Gone",
+    "category": "未计入正文核验",
+    "status": 410,
+    "error": "ECONNRESET",
+    "visibleLongLines": 0,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "The Weather Channel",
+    "directoryId": 2368,
+    "submitted": "https://weather.com/en-US/twc/privacy-policy",
+    "final": "https://trust.weather.com/en-US/privacy/privacy-policy",
+    "title": "Privacy Policy",
+    "category": "后端未返回段落",
+    "status": 200,
+    "error": "BLOCKED_URL",
+    "visibleLongLines": 26,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Vivaldi",
+    "directoryId": 2371,
+    "submitted": "https://vivaldi.com/privacy/browser/",
+    "final": "https://vivaldi.com/privacy/browser/",
+    "title": "Vivaldi Browser privacy policy | Vivaldi Browser",
+    "category": "长行双向匹配",
+    "status": 200,
+    "error": null,
+    "visibleLongLines": 17,
+    "paragraphs": 15,
+    "missing": 0,
+    "outside": 0,
+    "probes": [
+      {
+        "quote": "We do our utmost to protect the securi",
+        "id": "p1"
+      },
+      {
+        "quote": "If you turn on automated crash log sha",
+        "id": "p8"
+      },
+      {
+        "quote": "Last modified and effective: December ",
+        "id": "p15"
+      }
+    ]
+  },
+  {
+    "platform": "Merriam-Webster",
+    "directoryId": 2461,
+    "submitted": "https://www.merriam-webster.com/privacy-policy",
+    "final": "https://www.merriam-webster.com/privacy-policy",
+    "title": "请稍候…",
+    "category": "未计入正文核验",
+    "status": 403,
+    "error": "ECONNRESET",
+    "visibleLongLines": 0,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Zoom Video Communications",
+    "directoryId": 2198,
+    "submitted": "https://zoom.us/privacy",
+    "final": "https://www.zoom.com/zh-cn/trust/privacy/privacy-statement/",
+    "title": "Zoom 隐私声明 | Zoom",
+    "category": "后端未返回段落",
+    "status": 200,
+    "error": "ECONNRESET",
+    "visibleLongLines": 103,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Canadian Broadcasting Corporation",
+    "directoryId": 2623,
+    "submitted": "https://www.cbc.ca/mycbc/cbc-and-your-data-1.5514726",
+    "final": null,
+    "title": null,
+    "category": "未计入正文核验",
+    "status": null,
+    "error": "page.goto: net::ERR_HTTP2_PROTOCOL_ERROR at https://www.cbc.ca/mycbc/cbc-and-your-data-1.5514726",
+    "visibleLongLines": null,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Nebula",
+    "directoryId": 2459,
+    "submitted": "https://nebula.tv/privacy",
+    "final": "https://nebula.tv/privacy",
+    "title": "Nebula",
+    "category": "未计入正文核验",
+    "status": 200,
+    "error": "TEXT_UNAVAILABLE",
+    "visibleLongLines": 1,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "LegalZoom",
+    "directoryId": 2463,
+    "submitted": "https://www.legalzoom.com/legal/general-terms/privacy-policy/",
+    "final": null,
+    "title": null,
+    "category": "未计入正文核验",
+    "status": null,
+    "error": "page.goto: Timeout 16500ms exceeded.",
+    "visibleLongLines": null,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "TCRF | The Cutting Room Floor",
+    "directoryId": 2641,
+    "submitted": "https://tcrf.net/The_Cutting_Room_Floor:Privacy_policy",
+    "final": "https://tcrf.net/The_Cutting_Room_Floor:Privacy_policy?__cf_chl_rt_tk=CoDRrN5wVL3Dtt6_vYSxt8TKW9SdZX2L0bs5rZJ2qnabmi0i5TQv1_leM4arkwv7iYB3FINmIW6gC-CmoJspW4w3JKmvh9sh6OgyDKLh0uWGIz-YSYvjciRTjuCxRbzmS6rTB_XR2EMMcFDvJ3pJM8FDTLHGtXrrr5dpX4fKPa7f0MX3V52dgz1aDeb3y_S1",
+    "title": "请稍候…",
+    "category": "未计入正文核验",
+    "status": 403,
+    "error": "LOGIN_REQUIRED",
+    "visibleLongLines": 0,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Embedly",
+    "directoryId": 2469,
+    "submitted": "https://embed.ly/legal/privacy",
+    "final": null,
+    "title": null,
+    "category": "未计入正文核验",
+    "status": null,
+    "error": "page.goto: Timeout 16500ms exceeded.",
+    "visibleLongLines": null,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Nelink",
+    "directoryId": 2627,
+    "submitted": "https://www.ne.link/site/privacy-policy",
+    "final": null,
+    "title": null,
+    "category": "未计入正文核验",
+    "status": null,
+    "error": "page.goto: net::ERR_CONNECTION_CLOSED at https://www.ne.link/site/privacy-policy",
+    "visibleLongLines": null,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "TorGuard",
+    "directoryId": 2743,
+    "submitted": "https://torguard.net/privacy.php",
+    "final": "https://torguard.net/privacy.php",
+    "title": "请稍候…",
+    "category": "未计入正文核验",
+    "status": 403,
+    "error": "LOGIN_REQUIRED",
+    "visibleLongLines": 0,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Safebooru",
+    "directoryId": 2642,
+    "submitted": "https://safebooru.org/pp.php",
+    "final": "https://safebooru.org/pp.php",
+    "title": "Safebooru",
+    "category": "未计入正文核验",
+    "status": 200,
+    "error": null,
+    "visibleLongLines": 14,
+    "paragraphs": 32,
+    "missing": 1,
+    "outside": 1,
+    "probes": [
+      {
+        "quote": "If you require any more information or",
+        "id": "p14"
+      },
+      {
+        "quote": ".:: Google's use of the DART cookie en",
+        "id": "p24"
+      },
+      {
+        "quote": "If you wish to disable cookies, you ma",
+        "id": "p32"
+      }
+    ]
+  },
+  {
+    "platform": "Plaid",
+    "directoryId": 2737,
+    "submitted": "https://plaid.com/legal/",
+    "final": "https://plaid.com/legal/",
+    "title": "Privacy and security policies | Plaid",
+    "category": "未计入正文核验",
+    "status": 200,
+    "error": null,
+    "visibleLongLines": 1179,
+    "paragraphs": 5210,
+    "missing": 0,
+    "outside": 2766,
+    "probes": [
+      {
+        "quote": "We’re on a mission to unlock financial",
+        "id": "p2"
+      },
+      {
+        "quote": "solicitar que suministremos los datos ",
+        "id": "p972"
+      },
+      {
+        "quote": "Mit Transfer können Sie einen Entwickl",
+        "id": "p2032"
+      }
+    ]
+  },
+  {
+    "platform": "IVPN",
+    "directoryId": 2748,
+    "submitted": "https://www.ivpn.net/privacy/",
+    "final": "https://www.ivpn.net/en/privacy-mobile-app/",
+    "title": "IVPN Privacy Policy",
+    "category": "后端未返回段落",
+    "status": 200,
+    "error": "TEXT_UNAVAILABLE",
+    "visibleLongLines": 69,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "TinEye",
+    "directoryId": 2630,
+    "submitted": "https://tineye.com/services_terms",
+    "final": "https://tineye.com/services_terms",
+    "title": "请稍候…",
+    "category": "未计入正文核验",
+    "status": 403,
+    "error": "TEXT_UNAVAILABLE",
+    "visibleLongLines": 0,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Disney+",
+    "directoryId": 2745,
+    "submitted": "https://www.disneyplus.com/en-gb/legal/privacy-policy",
+    "final": "https://www.disneyplus.com/en-gb/legal/privacy-policy",
+    "title": "",
+    "category": "未计入正文核验",
+    "status": 200,
+    "error": "TEXT_UNAVAILABLE",
+    "visibleLongLines": 0,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Nslookup",
+    "directoryId": 2913,
+    "submitted": "https://www.nslookup.io/privacy-policy/",
+    "final": "https://www.nslookup.io/privacy-policy/",
+    "title": "Privacy policy — NsLookup.io",
+    "category": "长行双向匹配",
+    "status": 200,
+    "error": null,
+    "visibleLongLines": 12,
+    "paragraphs": 17,
+    "missing": 0,
+    "outside": 0,
+    "probes": [
+      {
+        "quote": "In this policy, you can read how we co",
+        "id": "p1"
+      },
+      {
+        "quote": "You can opt out of Google Analytics tr",
+        "id": "p10"
+      },
+      {
+        "quote": "If you have any questions or feedback ",
+        "id": "p16"
+      }
+    ]
+  },
+  {
+    "platform": "Electrify America",
+    "directoryId": 2933,
+    "submitted": "https://www.electrifyamerica.com/privacy/",
+    "final": "https://www.electrifyamerica.com/privacy/",
+    "title": "Privacy policy | Electrify America",
+    "category": "已返回段落，存在差异",
+    "status": 200,
+    "error": null,
+    "visibleLongLines": 120,
+    "paragraphs": 214,
+    "missing": 4,
+    "outside": 4,
+    "probes": [
+      {
+        "quote": "Electrify America LLC, its parent and/",
+        "id": "p4"
+      },
+      {
+        "quote": "Interactions with us are intended for ",
+        "id": "p79"
+      },
+      {
+        "quote": "Sensitive Personal Information. We onl",
+        "id": "p214"
+      }
+    ]
+  },
+  {
+    "platform": "MobyGames",
+    "directoryId": 3002,
+    "submitted": "https://www.mobygames.com/info/privacy",
+    "final": "https://www.mobygames.com/info/privacy",
+    "title": "请稍候…",
+    "category": "未计入正文核验",
+    "status": 403,
+    "error": "LOGIN_REQUIRED",
+    "visibleLongLines": 0,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "McAfee",
+    "directoryId": 2912,
+    "submitted": "https://www.mcafee.com/enterprise/en-us/about/legal/privacy.html",
+    "final": null,
+    "title": null,
+    "category": "未计入正文核验",
+    "status": null,
+    "error": "page.goto: net::ERR_HTTP2_PROTOCOL_ERROR at https://www.mcafee.com/enterprise/en-us/about/legal/privacy.html",
+    "visibleLongLines": null,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Lofter",
+    "directoryId": 3005,
+    "submitted": "https://www.lofter.com/agreement?op=privacyPolicy",
+    "final": "https://www.lofter.com/cms/149798/privacyPolicy.html",
+    "title": "LOFTER隐私协议",
+    "category": "未计入正文核验",
+    "status": 200,
+    "error": null,
+    "visibleLongLines": 140,
+    "paragraphs": 224,
+    "missing": 4,
+    "outside": 0,
+    "probes": [
+      {
+        "quote": "历史版本 2025年09月10日，2025年08月11日，2024年11月0",
+        "id": "p3"
+      },
+      {
+        "quote": "（2）在法律法规允许的范围内，为了遵守法律、维护我们及我们的关联方或合作伙伴",
+        "id": "p102"
+      },
+      {
+        "quote": "网信算备330108093980202220015号网信算备33010809",
+        "id": null
+      }
+    ]
+  },
+  {
+    "platform": "Replika",
+    "directoryId": 2909,
+    "submitted": "https://replika.ai/legal/privacy",
+    "final": "https://replika.com/legal/privacy/en",
+    "title": "Replika Privacy Policy | AI Friend & Chat App",
+    "category": "后端未返回段落",
+    "status": 200,
+    "error": "BLOCKED_URL",
+    "visibleLongLines": 123,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "The Church Factory",
+    "directoryId": 3010,
+    "submitted": "https://thechurchfactory.com/privacy/",
+    "final": "https://thechurchfactory.com/privacy/",
+    "title": "Privacy — The Church Factory",
+    "category": "已返回段落，存在差异",
+    "status": 200,
+    "error": null,
+    "visibleLongLines": 12,
+    "paragraphs": 14,
+    "missing": 0,
+    "outside": 1,
+    "probes": [
+      {
+        "quote": "Your privacy is extremely important to",
+        "id": "p1"
+      },
+      {
+        "quote": "We use Cloudflare Web Analytics to col",
+        "id": "p8"
+      },
+      {
+        "quote": "Automations, gear notes and marketing ",
+        "id": "p13"
+      }
+    ]
+  },
+  {
+    "platform": "CollegeBoard",
+    "directoryId": 3011,
+    "submitted": "https://privacy.collegeboard.org/privacy-statement/california-privacy-rights",
+    "final": "https://privacy.collegeboard.org/privacy-statement/california-privacy-rights",
+    "title": "Notice of Your California Privacy Rights - College Board Privacy Center",
+    "category": "未计入正文核验",
+    "status": 200,
+    "error": null,
+    "visibleLongLines": 3,
+    "paragraphs": 9,
+    "missing": 0,
+    "outside": 0,
+    "probes": [
+      {
+        "quote": "California Residents—Your Privacy Righ",
+        "id": "p2"
+      },
+      {
+        "quote": "Please note that College Board is not ",
+        "id": "p7"
+      },
+      {
+        "quote": "Some browsers may be able to send a do",
+        "id": "p9"
+      }
+    ]
+  },
+  {
+    "platform": "Delivery.com",
+    "directoryId": 2916,
+    "submitted": "https://www.delivery.com/info/legal/privacy",
+    "final": "https://www.order.com/",
+    "title": "Order.com",
+    "category": "未计入正文核验",
+    "status": 200,
+    "error": "ECONNRESET",
+    "visibleLongLines": 6,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Trashmail",
+    "directoryId": 3114,
+    "submitted": "https://trashmail.com/?cmd=privacy&lang=fr",
+    "final": "https://mail.aionda.com/?cmd=privacy&lang=fr",
+    "title": "Aionda Mail - E-mail & groupware quantique sécurisée d'Allemagne",
+    "category": "未计入正文核验",
+    "status": 200,
+    "error": "BLOCKED_URL",
+    "visibleLongLines": 36,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "BudgetBakers",
+    "directoryId": 3137,
+    "submitted": "https://budgetbakers.com/privacy",
+    "final": "https://budgetbakers.com/en/privacy/",
+    "title": "Privacy Policy | BudgetBakers",
+    "category": "已返回段落，存在差异",
+    "status": 200,
+    "error": null,
+    "visibleLongLines": 129,
+    "paragraphs": 164,
+    "missing": 1,
+    "outside": 0,
+    "probes": [
+      {
+        "quote": "We are committed to transparent and se",
+        "id": "p2"
+      },
+      {
+        "quote": "(h) the existence of automated decisio",
+        "id": "p88"
+      },
+      {
+        "quote": "We may change this Policy from time to",
+        "id": "p164"
+      }
+    ]
+  },
+  {
+    "platform": "TrustX",
+    "directoryId": 3124,
+    "submitted": "https://trustx.org/privacy-policy",
+    "final": "https://trustx.org/privacy-policy",
+    "title": "TrustX — Maximum Value. Zero Waste.",
+    "category": "未计入正文核验",
+    "status": 404,
+    "error": "ECONNRESET",
+    "visibleLongLines": 1,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Cinemax",
+    "directoryId": 3145,
+    "submitted": "https://www.cinemax.com/privacy-policy.html",
+    "final": "https://www.cinemax.com/",
+    "title": "Cinemax: Official Website Featuring Original Series, Movies & More",
+    "category": "未计入正文核验",
+    "status": 200,
+    "error": null,
+    "visibleLongLines": 4,
+    "paragraphs": 18,
+    "missing": 0,
+    "outside": 0,
+    "probes": [
+      {
+        "quote": "A gritty, sexy, violent, pulse-quicken",
+        "id": "p2"
+      },
+      {
+        "quote": "Privacy Policy - UpdatedTerms of UseAd",
+        "id": "p17"
+      },
+      {
+        "quote": "Cinemax® and related channels and serv",
+        "id": "p18"
+      }
+    ]
+  },
+  {
+    "platform": "Cloud DNS",
+    "directoryId": 3282,
+    "submitted": "https://www.cloudns.net/privacy-policy/",
+    "final": "https://www.cloudns.net/privacy-policy/",
+    "title": "Privacy Policy | ClouDNS",
+    "category": "已返回段落，存在差异",
+    "status": 200,
+    "error": null,
+    "visibleLongLines": 94,
+    "paragraphs": 321,
+    "missing": 1,
+    "outside": 4,
+    "probes": [
+      {
+        "quote": "This Privacy Policy describes how Clou",
+        "id": "p95"
+      },
+      {
+        "quote": "Legitimate interests - including servi",
+        "id": "p171"
+      },
+      {
+        "quote": "We value your privacy! We use cookies ",
+        "id": "p321"
+      }
+    ]
+  },
+  {
+    "platform": "Heygo",
+    "directoryId": 3004,
+    "submitted": "https://www.heygo.com/privacy",
+    "final": null,
+    "title": null,
+    "category": "未计入正文核验",
+    "status": null,
+    "error": "page.goto: Timeout 16500ms exceeded.",
+    "visibleLongLines": null,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "NerdWallet",
+    "directoryId": 3283,
+    "submitted": "https://www.nerdwallet.com/blog/privacy-policy/",
+    "final": "https://www.nerdwallet.com/privacy-policy",
+    "title": "NerdWallet Privacy Policy - NerdWallet",
+    "category": "已返回段落，存在差异",
+    "status": 200,
+    "error": null,
+    "visibleLongLines": 172,
+    "paragraphs": 204,
+    "missing": 7,
+    "outside": 22,
+    "probes": [
+      {
+        "quote": "You deserve clarity and choice regardi",
+        "id": "p1"
+      },
+      {
+        "quote": "When you report a complaint about a pr",
+        "id": "p101"
+      },
+      {
+        "quote": "NerdWallet Privacy Policy, effective M",
+        "id": "p193"
+      }
+    ]
+  },
+  {
+    "platform": "NetZero",
+    "directoryId": 3287,
+    "submitted": "https://www.netzero.net/start/landing.do?page=www/legal/privacy",
+    "final": "https://www.netzero.net/start/landing.do?page=www/legal/privacy",
+    "title": "NetZero - Value-priced Internet Service Provider - ISP - Free, low-cost and HiSpeed Internet Access. - Privacy and Security",
+    "category": "未计入正文核验",
+    "status": 200,
+    "error": null,
+    "visibleLongLines": 80,
+    "paragraphs": 187,
+    "missing": 0,
+    "outside": 10,
+    "probes": [
+      {
+        "quote": "Introduction: What This Privacy Policy",
+        "id": "p17"
+      },
+      {
+        "quote": "to facilitate fulfillment of a transac",
+        "id": "p94"
+      },
+      {
+        "quote": "Ezoic and its partners may use this da",
+        "id": "p151"
+      }
+    ]
+  },
+  {
+    "platform": "Deutsche Bahn AG",
+    "directoryId": 3274,
+    "submitted": "https://karriere.deutschebahn.com/karriere-de/pflichtfooter/datenschutzpersonal-2653678",
+    "final": "https://db.jobs/de-de",
+    "title": "Karriere bei der Deutschen Bahn - Jetzt bewerben!",
+    "category": "未计入正文核验",
+    "status": 200,
+    "error": "BLOCKED_URL",
+    "visibleLongLines": 14,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  },
+  {
+    "platform": "Prager University",
+    "directoryId": 3297,
+    "submitted": "https://www.prageru.com/privacy/",
+    "final": "https://www.prageru.com/privacy",
+    "title": "Privacy Policy | PragerU",
+    "category": "长行双向匹配",
+    "status": 200,
+    "error": null,
+    "visibleLongLines": 70,
+    "paragraphs": 92,
+    "missing": 0,
+    "outside": 0,
+    "probes": [
+      {
+        "quote": "Prager University (“PragerU,” “we,” “o",
+        "id": "p4"
+      },
+      {
+        "quote": "Our Websites also use interfaces with ",
+        "id": "p49"
+      },
+      {
+        "quote": "2- information is processed by Cloudfl",
+        "id": "p92"
+      }
+    ]
+  },
+  {
+    "platform": "Waste Management",
+    "directoryId": 3149,
+    "submitted": "https://www.wm.com/us/en/privacy",
+    "final": null,
+    "title": null,
+    "category": "未计入正文核验",
+    "status": null,
+    "error": "page.goto: net::ERR_CONNECTION_CLOSED at https://www.wm.com/us/en/privacy",
+    "visibleLongLines": null,
+    "paragraphs": null,
+    "missing": null,
+    "outside": null,
+    "probes": null
+  }
+]

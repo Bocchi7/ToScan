@@ -39,14 +39,48 @@ export function collectMaterials(input: AnalysisInput): Material[] {
   return [...materials.values()];
 }
 
+// Keep the full session snapshot for citations. Only the model's view is shortened.
+function excerpt(material: Material, question: string, budget: number) {
+  const paragraphs = material.document.paragraphs;
+  const terms = [...new Set(question.toLowerCase().match(/[a-z0-9]{3,}|[\u3400-\u9fff]{2}/gu) ?? [])];
+  const scores = paragraphs.map(p => {
+    const text = p.text.toLowerCase();
+    return terms.reduce((score, term) => score + Number(text.includes(term)), 0);
+  });
+  const ranked = paragraphs.map((p, i) => ({ p, i,
+    score: scores[i] * 3 + (scores[i - 1] ?? 0) + (scores[i + 1] ?? 0) }));
+  ranked.sort((a,b) => b.score - a.score || a.i - b.i);
+  const chosen = new Set<number>();
+  for (const { p, i } of ranked) {
+    const cost = JSON.stringify(p).length + 1;
+    if (cost <= budget) { chosen.add(i); budget -= cost; }
+  }
+  return { ...material, document: { ...material.document, paragraphs: paragraphs.filter((_,i) => chosen.has(i)) } };
+}
+
 export function buildPrompt(input: AnalysisInput, maxInputChars: number): { system: string; user: string } {
   const materials = collectMaterials(input);
-  const user = JSON.stringify({
+  const payload = {
     question: input.question.trim(),
     history: input.history,
     materials,
     readFailures: input.seedResults.filter(result => !result.ok),
-  });
+  };
+  let user = JSON.stringify(payload);
+  const browserDocs = materials.filter(m => m.document.readBy === 'browser');
+  const reserved = 5000; // message framing, tool schema and format repair
+  if (browserDocs.length && system.length + user.length + reserved > maxInputChars) {
+    const base = materials.map(m => m.document.readBy === 'browser'
+      ? { ...m, document: { ...m.document, paragraphs: [] } } : m);
+    const excerptNotice = '浏览器长文仅提供选取的原段落。未出现的内容不能据此判断协议没有规定。';
+    const remaining = maxInputChars - reserved - system.length -
+      JSON.stringify({ ...payload, materials: base, excerptNotice }).length;
+    if (remaining < 1) throw new AnalysisError('INPUT_TOO_LONG', '没有可用的协议段落预算。');
+    const view = materials.map(m => m.document.readBy === 'browser'
+      ? excerpt(m, input.question, Math.floor(remaining / browserDocs.length)) : m);
+    if (view.some(m => !m.document.paragraphs.length)) throw new AnalysisError('INPUT_TOO_LONG', '协议段落超出模型输入限制。');
+    user = JSON.stringify({ ...payload, materials: view, excerptNotice });
+  }
   // A UTF-16 character guard for v1, not a model-specific token budget.
   if (system.length + user.length > maxInputChars) {
     throw new AnalysisError('INPUT_TOO_LONG', '分析输入超过首版长度限制，请缩小材料或历史范围。');

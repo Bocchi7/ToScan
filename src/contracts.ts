@@ -1,10 +1,24 @@
-export interface CreateAnalysisRequest {
+export interface BrowserDocument {
+  url: string;
+  finalUrl: string;
+  authorizedRedirect?: true;
+  title: string;
+  text: string;
+}
+
+export interface BrowserReadOptions {
+  // Only URLs explicitly selected in the importing extension are eligible.
+  browserReadUrls?: string[];
+  browserDocuments?: BrowserDocument[];
+}
+
+export interface CreateAnalysisRequest extends BrowserReadOptions {
   urls: string[];
   question: string;
   consentToModel: true;
 }
 
-export interface FollowUpRequest {
+export interface FollowUpRequest extends BrowserReadOptions {
   question: string;
   additionalUrls?: string[];
   consentToModel: true;
@@ -13,7 +27,7 @@ export interface FollowUpRequest {
 export interface ErrorResponse {
   error: {
     code:
-      | 'INVALID_INPUT' | 'NOT_FOUND'
+      | 'BROWSER_READ_NEEDED' | 'INVALID_INPUT' | 'NOT_FOUND'
       | 'ANALYSIS_BUSY' | 'ANALYSIS_FAILED' | 'ANALYSIS_TIMEOUT';
   };
 }
@@ -33,6 +47,7 @@ export interface Paragraph {
 }
 
 export interface DocumentSnapshot extends Source {
+  readBy?: 'browser';
   paragraphs: Paragraph[];
 }
 

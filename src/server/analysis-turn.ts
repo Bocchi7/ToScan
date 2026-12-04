@@ -1,5 +1,5 @@
 import type { Analyze, AnalysisInput, DraftAnswer, Material, ReadResult, RelatedResult } from '../analysis/contracts.ts';
-import type { AnswerResponse, CitationRef, Gap } from '../contracts.ts';
+import type { AnswerResponse, BrowserReadOptions, CitationRef, Gap } from '../contracts.ts';
 import type { PageReader } from './page-reader.ts';
 import { ReadError } from './public-web.ts';
 import config from '../../config/default.json' with { type: 'json' };
@@ -45,8 +45,20 @@ function verifyAnswer(id: string, draft: DraftAnswer, materials: Map<string, Mat
   return answer;
 }
 
+export class BrowserReadNeeded extends Error {
+  readonly urls: string[];
+  readonly targets: Record<string,string>;
+  constructor(urls: string[], targets: Record<string,string>) {
+    super('Browser read requested');
+    this.urls = urls;
+    this.targets = targets;
+  }
+}
+
 export async function analyzeTurn(record: Conversation, question: string, urls: string[],
-  signal: AbortSignal, analyze: Analyze, read: PageReader, limits: typeof config.limits) {
+  signal: AbortSignal, analyze: Analyze, read: PageReader, limits: typeof config.limits, browser: BrowserReadOptions = {}) {
+  const requested: string[] = [];
+  const targets: Record<string,string> = {};
   const materials = new Map(record.materials);
   const byUrl = new Map(record.byUrl);
   const candidates = new Map<string, string>();
@@ -72,15 +84,36 @@ export async function analyzeTurn(record: Conversation, question: string, urls: 
     newUrls++;
     let result: ReadResult;
     try {
-      const page = await read(url, signal, () => renderAttempts++ < limits.maxRenderAttempts);
+      let page;
+      let fromBrowser = false;
+      try {
+        const browserAvailable = urls.includes(url) && (browser.browserReadUrls?.includes(url) ||
+          browser.browserDocuments?.some(doc => doc.url === url));
+        page = await read(url, signal, () => renderAttempts++ < limits.maxRenderAttempts, browserAvailable);
+      } catch (error) {
+        signal.throwIfAborted();
+        if (!urls.includes(url) || !url.startsWith('https://') || !(error instanceof ReadError) ||
+            error.browserSource !== url) throw error;
+        if (browser.browserReadUrls?.includes(url)) requested.push(url);
+        const capture = browser.browserDocuments?.find(d => d.url === url);
+        if (error.browserTarget) targets[url] = error.browserTarget;
+        if (!capture || (error.browserTarget ? capture.finalUrl !== error.browserTarget || !capture.authorizedRedirect :
+          new URL(capture.finalUrl).origin !== new URL(url).origin)) throw error;
+        const lines = capture.text.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+        page = { url: capture.finalUrl, title: capture.title, links: [],
+          paragraphs: lines.map((text, i) => ({ id: 'p' + (i + 1), section: null, text })) };
+        fromBrowser = true;
+      }
       signal.throwIfAborted();
-      const material = byUrl.get(page.url) ?? {
-        document: { id: 'd' + (materials.size + 1), url: page.url, title: page.title, paragraphs: page.paragraphs },
+      const material = (!fromBrowser ? byUrl.get(page.url) : undefined) ?? {
+        document: { id: 'd' + (materials.size + 1), url: page.url, title: page.title, paragraphs: page.paragraphs, ...(fromBrowser && { readBy: 'browser' as const }) },
         candidates: page.links.filter(link => link.url.length <= limits.maxUrlLength)
           .map((link, index) => ({ ...link, id: 'c' + (candidates.size + index + 1) })),
       };
       byUrl.set(url, material);
-      byUrl.set(page.url, material);
+      // A browser-observed redirect is provenance for this capture. Never let it
+      // authorize a different submitted URL or replace its independent read.
+      if (!fromBrowser) byUrl.set(page.url, material);
       materials.set(material.document.id, material);
       register(material);
       result = { ok: true, material };
@@ -98,6 +131,7 @@ export async function analyzeTurn(record: Conversation, question: string, urls: 
     const result = await load(url);
     if (result) seedResults.push(result);
   }
+  if (requested.length) throw new BrowserReadNeeded(requested, targets);
   const input = { question, history: record.history, knownMaterials: [...record.materials.values()], seedResults };
   const draft = materials.size ? await analyze(input, {
     signal,

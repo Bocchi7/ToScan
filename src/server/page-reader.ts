@@ -6,10 +6,12 @@ import { readBilibiliPolicy } from './bilibili-policy.ts';
 import { createHash } from 'node:crypto';
 import verifiedCopies from '../../config/verified-policy-copies.json' with { type: 'json' };
 
-export type PageReader = (url: string, signal: AbortSignal, claimRender?: () => boolean) => Promise<ExtractedPage>;
+export type PageReader = (url: string, signal: AbortSignal, claimRender?: () => boolean, browserAvailable?: boolean) => Promise<ExtractedPage>;
 const limits = config.limits;
 
 function decode(resource: WebResource) {
+  const bom = resource.body.subarray(0, 2).toString('hex');
+  if (bom === 'fffe' || bom === 'feff') return new TextDecoder(bom === 'fffe' ? 'utf-16le' : 'utf-16be').decode(resource.body);
   const label = resource.contentType.match(/charset\s*=\s*["']?([\w-]+)/i)?.[1]
     ?? resource.body.subarray(0, 1024).toString('latin1').match(/<meta\s+[^>]*charset\s*=\s*["']?([\w-]+)/i)?.[1];
   try { return new TextDecoder(label).decode(resource.body); }
@@ -17,10 +19,13 @@ function decode(resource: WebResource) {
 }
 
 export function createPageReader(read = readPublicResource): PageReader {
-  return async (url, signal, claimRender = () => limits.maxRenderAttempts > 0) => {
+  return async (url, signal, claimRender = () => limits.maxRenderAttempts > 0, browserAvailable = false) => {
     const initial = await read(url, AbortSignal.any([signal, AbortSignal.timeout(limits.fetchTimeoutMs)]),
       limits.maxResponseBytes);
     const mime = initial.contentType.split(';')[0].trim().toLowerCase();
+    // An empty successful response contains no document regardless of its media type.
+    if (browserAvailable && !initial.body.length && new URL(initial.url).origin === new URL(url).origin)
+      throw new ReadError('TEXT_UNAVAILABLE', url);
     const verified = initial.body.length === 0 && verifiedCopies.find(entry => entry.source === initial.url);
     if (verified) {
       const copy = await read(verified.copy, AbortSignal.any([signal, AbortSignal.timeout(limits.fetchTimeoutMs)]),
@@ -42,10 +47,11 @@ export function createPageReader(read = readPublicResource): PageReader {
     let renderResource = initial;
     let html = decode(initial);
     const result = extractPage(html, initial.url);
-    if (!result.replacement && hasBody(result)) return result;
+    let staticBody = !result.replacement && hasBody(result) ? result : undefined;
+    if (staticBody && !staticBody.hasDeferredText) return staticBody;
     // A legacy viewer may put its entire document in one same-origin frame.
     // Read only one static document and share the wrapper's byte allowance.
-    const target = result.replacement ?? result.documentFrame ?? result.htmlAlternate;
+    const target = staticBody ? undefined : result.replacement ?? result.documentFrame ?? result.htmlAlternate;
     if (target) {
       if (initial.body.length >= limits.maxResponseBytes) throw new ReadError('TEXT_UNAVAILABLE');
       const frame = await read(target, AbortSignal.any([signal, AbortSignal.timeout(limits.fetchTimeoutMs)]),
@@ -55,19 +61,28 @@ export function createPageReader(read = readPublicResource): PageReader {
         html = decode(frame);
         const document = extractPage(html, frame.url);
         if (document.replacement) throw new ReadError('TEXT_UNAVAILABLE');
-        if (hasBody(document)) return document;
+        if (hasBody(document)) {
+          if (!document.hasDeferredText) return document;
+          staticBody = document;
+        }
         renderResource = frame;
       } else throw new ReadError('TEXT_UNAVAILABLE');
     }
-    const policy = await readBilibiliPolicy(renderResource.url, html, result.title, signal, read);
+    const policy = browserAvailable ? undefined : await readBilibiliPolicy(renderResource.url, html, result.title, signal, read);
     if (policy) return policy;
-    if (!claimRender()) throw new ReadError('TEXT_UNAVAILABLE');
+    const browserSource = renderResource.url === initial.url && initial.url.startsWith('https://') ? url : undefined;
+    const browserTarget = browserSource && new URL(initial.url).origin !== new URL(url).origin ? initial.url : undefined;
+    if (!claimRender()) {
+      if (staticBody) return staticBody;
+      throw new ReadError('TEXT_UNAVAILABLE', browserSource, browserTarget);
+    }
     try {
       // Chromium and the static extractor must interpret the initial bytes identically.
       return await renderPage({ ...renderResource, body: Buffer.from(html), contentType: 'text/html; charset=utf-8' }, signal, read);
     } catch {
       signal.throwIfAborted();
-      throw new ReadError('TEXT_UNAVAILABLE');
+      if (staticBody) return staticBody;
+      throw new ReadError('TEXT_UNAVAILABLE', browserSource, browserTarget);
     }
   };
 }

@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { defineConfig, loadEnv } from 'vite';
+import manifest from './extension/public/manifest.json' with { type: 'json' };
 import { parseWebUrl } from './src/link-import.ts';
 
 const project = fileURLToPath(new URL('.', import.meta.url));
@@ -15,12 +16,23 @@ export default defineConfig(({ mode }) => {
 
   return {
     root: extension,
+    publicDir: false,
+    plugins: [{ name: 'workspace-reader-manifest', generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'manifest.json', source: JSON.stringify({ ...manifest,
+        background: { service_worker: 'reader-worker.js', type: 'module' },
+        content_scripts: [{ matches: [url.protocol + '//' + url.hostname + '/*'], js: ['reader-bridge.js'] }],
+      }, null, 2) });
+    } }],
     envDir: project,
     define: { __TOSCAN_WEB_ORIGIN__: JSON.stringify(url.origin) },
     build: {
       outDir: fileURLToPath(new URL('./dist/extension', import.meta.url)),
       emptyOutDir: true,
-      rollupOptions: { input: fileURLToPath(new URL('./extension/popup.html', import.meta.url)) },
+      rollupOptions: { input: {
+        popup: fileURLToPath(new URL('./extension/popup.html', import.meta.url)),
+        'reader-worker': fileURLToPath(new URL('./extension/src/reader-worker.ts', import.meta.url)),
+        'reader-bridge': fileURLToPath(new URL('./extension/src/reader-bridge.ts', import.meta.url)),
+      }, output: { entryFileNames: '[name].js' } },
     },
   };
 });

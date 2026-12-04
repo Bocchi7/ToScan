@@ -7,6 +7,20 @@ import type { ModelInput, ModelResult } from './model.ts';
 import { createChatModel } from './model.ts';
 import { buildPrompt } from './prompt.ts';
 
+test('a long browser snapshot keeps the question-relevant original paragraph IDs within the prompt budget', () => {
+  const paragraphs = Array.from({ length: 100 }, (_, i) => ({ id: 'p' + (i + 1), section: null,
+    text: (i === 95 ? 'Account removal conditions. ' : 'Additional general conditions. ').repeat(25) }));
+  const material = { document: { id: 'd1', url: 'https://example.org/terms', title: 'Terms',
+    readBy: 'browser' as const, paragraphs }, candidates: [] };
+  const { system, user } = buildPrompt({ question: 'Account removal?', history: [], knownMaterials: [],
+    seedResults: [{ ok: true, material }] }, 15000);
+  assert.ok(system.length + user.length < 15000);
+  const payload = JSON.parse(user);
+  assert.ok(payload.excerptNotice);
+  assert.ok(payload.materials[0].document.paragraphs.some((p: { id: string }) => p.id === 'p96'));
+  assert.equal(material.document.paragraphs.length, 100);
+});
+
 function answer(content: string): ModelResult {
   return { type: 'answer', message: { role: 'assistant', content } };
 }

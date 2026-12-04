@@ -1,0 +1,27 @@
+import { captureSelected } from './browser-read.ts';
+import { buildImportUrl } from '../../src/link-import.ts';
+declare const __TOSCAN_WEB_ORIGIN__: string;
+const key = (id: number) => 'import-' + id;
+chrome.tabs.onRemoved.addListener(id => { void chrome.storage.session.remove(key(id)); });
+
+chrome.runtime.onMessage.addListener((m, sender, reply) => {
+  async function handle() {
+    if (m?.type === 'import' && sender.url?.split('?')[0] === chrome.runtime.getURL('popup.html')) {
+      const tab = await chrome.tabs.create({ url: 'about:blank' });
+      if (tab.id === undefined) throw new Error();
+      try {
+        await chrome.storage.session.set({ [key(tab.id)]: m.allowed });
+        await chrome.tabs.update(tab.id, { url: buildImportUrl(__TOSCAN_WEB_ORIGIN__, m.urls) });
+      } catch (error) { await chrome.tabs.remove(tab.id); throw error; }
+      return true;
+    }
+    if (sender.frameId !== 0 || sender.origin !== __TOSCAN_WEB_ORIGIN__ || sender.tab?.id === undefined) return;
+    const storageKey = key(sender.tab.id);
+    const allowed = (await chrome.storage.session.get(storageKey))[storageKey];
+    if (!Array.isArray(allowed)) return;
+    if (m?.type === 'available') return allowed;
+    if (m?.type === 'capture' && typeof m.url === 'string' && allowed.includes(m.url)) return captureSelected(m.url, m.target);
+  }
+  void handle().then(value => reply(value ?? null), () => reply(null));
+  return true;
+});
