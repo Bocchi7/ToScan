@@ -1,74 +1,79 @@
-import { ArrowUpRight, FileSearch, Link2, RotateCw } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { FileSearch, Link2, RotateCw } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { buildImportUrl, parseWebUrl } from '../../src/link-import.ts';
+import { parseWebUrl } from '../../src/link-import.ts';
+import { App } from '../../web/src/App.tsx';
+import { createHttpApi } from '../../web/src/api.ts';
 import { collect } from './collect.ts';
 import { highlightSelection, readPageSelection } from './highlight.ts';
+import '../../web/src/styles.css';
 import './popup.css';
 
 declare const __TOSCAN_WEB_ORIGIN__: string;
+const api = createHttpApi(__TOSCAN_WEB_ORIGIN__);
+type Scan = { tabId: number; result: NonNullable<Awaited<ReturnType<typeof collect>>>; documents: string[] };
 
-type ScanState =
-  | { status: 'scanning' }
-  | { status: 'unsupported' }
-  | {
-    status: 'ready';
-    result: NonNullable<Awaited<ReturnType<typeof collect>>>;
-    tabId: number;
-    documents: string[];
-  };
-
-function Popup() {
-  const [scan, setScan] = useState<ScanState>({ status: 'scanning' });
-  const [selected, setSelected] = useState<string[]>([]);
-  const [opening, setOpening] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const [query, setQuery] = useState('');
-  const [scanNotice, setScanNotice] = useState('');
-
-  async function rescan() {
-    setScan({ status: 'scanning' });
-    setFailed(false);
-    setScanNotice('');
+function SidePanel() {
+  const [scan, setScan] = useState<Scan | null>(null);
+  const [notice, setNotice] = useState('正在扫描当前页面…');
+  const revision = useRef(0);
+  const source = useRef<number | undefined>(undefined);
+  const rescan = useCallback(async () => {
+    const sequence = ++revision.current;
+    setScan(null);
+    setNotice('正在扫描当前页面…');
     try {
       const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-      const sourceUrl = tab?.url && parseWebUrl(tab.url)?.href;
-      if (tab?.id === undefined || !sourceUrl) {
-        setScan({ status: 'unsupported' });
-        return;
-      }
-      const result = await collect(tab.id, sourceUrl);
-      if (!result) {
-        setScan({ status: 'unsupported' });
-        return;
-      }
-      const urls = new Set(result.candidates.map((item) => item.url));
+      if (sequence !== revision.current) return;
+      source.current = tab?.id;
+      if (tab?.id === undefined || !tab.url || !parseWebUrl(tab.url)) throw Error();
+      const result = await collect(tab.id, tab.url);
+      if (!result) throw Error();
       const previous = await readPageSelection(tab.id, result.documentId);
-      const selection = previous.urls.filter((url) => urls.has(url));
-      const documents = [...new Set([
-        ...previous.documentIds,
-        ...[...result.targets.values()].flatMap((targets) => targets.map(({ documentId }) => documentId)),
-      ])];
-      if (previous.urls.length) {
-        await highlightSelection(tab.id, result.documentId, selection, result.targets, documents);
-      }
-      setSelected(selection);
-      setScan({ status: 'ready', result, tabId: tab.id, documents });
+      const documents = [...new Set([...previous.documentIds, ...[...result.targets.values()].flatMap(list => list.map(t => t.documentId))])];
+      if (sequence === revision.current) setScan({ tabId: tab.id, result, documents });
     } catch {
-      setScan({ status: 'unsupported' });
+      if (sequence === revision.current) setNotice('无法读取当前页面。请在普通网页上点击 ToScan 图标，再重新扫描。');
     }
-  }
+  }, []);
+  useEffect(() => {
+    let active = true;
+    let windowId: number | undefined;
+    void chrome.windows.getCurrent().then(win => {
+      if (active) { windowId = win.id; void rescan(); }
+    });
+    function activated(info: chrome.tabs.OnActivatedInfo) {
+      if (info.windowId === windowId) void rescan();
+    }
+    function updated(id: number, change: chrome.tabs.OnUpdatedInfo) {
+      if (id === source.current && (change.url || change.status === 'complete' || change.status === 'loading')) void rescan();
+    }
+    chrome.tabs.onActivated.addListener(activated);
+    chrome.tabs.onUpdated.addListener(updated);
+    return () => {
+      active = false;
+      revision.current++;
+      chrome.tabs.onActivated.removeListener(activated);
+      chrome.tabs.onUpdated.removeListener(updated);
+    };
+  }, [rescan]);
+  if (!scan) return <main className="panel-notice"><p role="status">{notice}</p><button onClick={rescan}>重新扫描</button></main>;
+  const key = 'toscan.panel.' + scan.tabId + '.' + scan.result.documentId;
+  return <App key={key} api={api} storageKey={key} linkPicker={(rows, change) =>
+    <Picker scan={scan} selected={rows} change={change} rescan={rescan} />} />;
+}
 
-  useEffect(() => { void rescan(); }, []);
-
+function Picker({ scan, selected, change, rescan }: {
+  scan: Scan; selected: string[]; change: (urls: string[]) => void; rescan: () => void;
+}) {
+  const [query, setQuery] = useState('');
+  const [scanNotice, setScanNotice] = useState('');
+  useEffect(() => {
+    void highlightSelection(scan.tabId, scan.result.documentId, selected.filter(Boolean), scan.result.targets, scan.documents);
+  }, [scan, selected]);
   function select(url: string, checked: boolean) {
-    if (scan.status !== 'ready') return;
-    const next = checked ? [...selected, url] : selected.filter((item) => item !== url);
-    setSelected(next);
-    setFailed(false);
-    void highlightSelection(scan.tabId, scan.result.documentId, next, scan.result.targets, scan.documents);
+    change(checked ? [...selected.filter(Boolean), url] : selected.filter(item => item !== url));
   }
-
   async function scanFrames(origin: string, tabId: number) {
     try {
       if (await chrome.permissions.contains({ origins: [origin] })) {
@@ -81,39 +86,25 @@ function Popup() {
     }
   }
 
-  async function open(urls: string[]) {
-    setOpening(true);
-    setFailed(false);
-    try {
-      await chrome.tabs.create({ url: buildImportUrl(__TOSCAN_WEB_ORIGIN__, urls) });
-    } catch {
-      setFailed(true);
-    } finally {
-      setOpening(false);
-    }
-  }
-
-  const candidates = scan.status === 'ready' ? scan.result.candidates : [];
-  const controls = scan.status === 'ready' ? scan.result.controls : [];
+  const candidates = scan.result.candidates;
+  const controls = scan.result.controls;
   const search = query.trim().toLocaleLowerCase();
   const visibleCandidates = candidates.filter(({ label, url }) => !search || (label + '\n' + url).toLocaleLowerCase().includes(search));
 
-  return <main>
+  return <section className="picker">
     <header>
       <span className="logo"><FileSearch size={20} aria-hidden="true" /></span>
-      <h1>协议与隐私链接</h1>
+      <strong>本页协议</strong>
       <button className="icon-button" title="重新扫描" aria-label="重新扫描" type="button"
-        disabled={scan.status === 'scanning' || opening} onClick={() => void rescan()}><RotateCw size={17} aria-hidden="true" /></button>
+        onClick={() => void rescan()}><RotateCw size={17} aria-hidden="true" /></button>
     </header>
-    {scan.status === 'scanning' && <p className="status" role="status">正在扫描当前页面…</p>}
-    {scan.status === 'unsupported' && <p className="status" role="status">无法扫描此页面。</p>}
-    {scan.status === 'ready' && candidates.length === 0 && controls.length === 0 && <p className="status" role="status">未找到可见的协议或隐私链接。</p>}
+    {candidates.length === 0 && controls.length === 0 && <p className="status" role="status">未找到可见的协议或隐私链接。</p>}
     {candidates.length > 0 && <div className="search"><input type="search" aria-label="搜索协议链接" placeholder="搜索链接名称或地址" value={query} onChange={(event) => setQuery(event.target.value)} /></div>}
     {candidates.length > 0 && visibleCandidates.length === 0 && <p className="status" role="status">没有匹配的链接。</p>}
     {visibleCandidates.length > 0 && <ul className="link-list" aria-label="协议链接">
       {visibleCandidates.map((item) => <li key={item.url}>
         <label>
-          <input type="checkbox" checked={selected.includes(item.url)} disabled={opening}
+          <input type="checkbox" checked={selected.includes(item.url)}
             onChange={(event) => select(item.url, event.target.checked)} />
           <Link2 size={16} aria-hidden="true" />
           <strong>{item.label}</strong>
@@ -126,25 +117,14 @@ function Popup() {
       <ul>{controls.map((label) => <li key={label}>{label}</li>)}</ul>
       <p>可在原网页展开条款后重新扫描。若条款打开在新页面，可复制该页面的地址到 ToScan。</p>
     </details>}
-    {scan.status === 'ready' && scan.result.origins.length > 0 && <details className="scan-details">
+    {scan.result.origins.length > 0 && <details className="scan-details">
       <summary>还有未读取的嵌入页面</summary>
       <ul>{scan.result.origins.map((origin) => <li key={origin}>
         <button type="button" className="secondary" onClick={() => void scanFrames(origin, scan.tabId)}>读取 {new URL(origin).host}</button>
       </li>)}</ul>
     </details>}
     {scanNotice && <p className="status compact" role="status">{scanNotice}</p>}
-    {failed && <div className="failed" role="alert">
-      <p>未能打开 ToScan 网页。</p>
-      {selected.length > 0 && <textarea readOnly aria-label="可复制的协议链接" rows={3} value={selected.join('\n')} />}
-    </div>}
-    <footer>
-      {candidates.length > 0 && <span className="count" aria-live="polite">已选 {selected.length} 项 · 共 {candidates.length} 条</span>}
-      <button type="button" className={selected.length ? 'primary' : 'secondary'} disabled={opening}
-        onClick={() => void open(selected)}>
-        {selected.length ? '导入到 ToScan' : '打开 ToScan'}<ArrowUpRight size={16} aria-hidden="true" />
-      </button>
-    </footer>
-  </main>;
+  </section>;
 }
 
 async function openPermissionPage(tabId: number, origin: string) {
@@ -188,4 +168,4 @@ const params = new URLSearchParams(location.search);
 const origin = parseWebUrl(params.get('origin') ?? '');
 const tabId = Number(params.get('tab'));
 const permissionPage = params.has('tab') && Number.isSafeInteger(tabId) && origin;
-createRoot(root).render(permissionPage ? <PermissionPage tabId={tabId} origin={origin.href} /> : <Popup />);
+createRoot(root).render(permissionPage ? <PermissionPage tabId={tabId} origin={origin.href} /> : <SidePanel />);

@@ -19,26 +19,30 @@ function endpoint(id: string) {
   return '/api/analyses/' + encodeURIComponent(id);
 }
 
-async function request<T>(url: string, options?: RequestInit): Promise<T> {
-  const response = await fetch(url, { credentials: 'same-origin', ...options });
-  if (!response.ok) {
-    const body = await response.json().catch(() => null);
-    throw new RequestError(typeof body?.error?.code === 'string' ? body.error.code : String(response.status));
+export function createHttpApi(origin = ''): AnalysisApi {
+  async function request<T>(url: string, options?: RequestInit): Promise<T> {
+    const response = await fetch(origin + url, { credentials: origin ? 'include' : 'same-origin', ...options });
+    if (!response.ok) {
+      const body = await response.json().catch(() => null);
+      throw new RequestError(typeof body?.error?.code === 'string' ? body.error.code : String(response.status));
+    }
+    if (response.status === 204) return undefined as T;
+    return response.json();
   }
-  if (response.status === 204) return undefined as T;
-  return response.json();
+
+  function post<T>(url: string, value: unknown) {
+    return request<T>(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(value) });
+  }
+
+  return {
+    create: (input) => post('/api/analyses', input),
+    followUp: (id, input) => post(endpoint(id) + '/messages', input),
+    document: (id, doc, signal) => request(endpoint(id) + '/documents/' + encodeURIComponent(doc), { signal }),
+    clear: (id) => request(endpoint(id), { method: 'DELETE' }),
+  };
 }
 
-function post<T>(url: string, value: unknown) {
-  return request<T>(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(value) });
-}
-
-export const httpApi: AnalysisApi = {
-  create: (input) => post('/api/analyses', input),
-  followUp: (id, input) => post(endpoint(id) + '/messages', input),
-  document: (id, doc, signal) => request(endpoint(id) + '/documents/' + encodeURIComponent(doc), { signal }),
-  clear: (id) => request(endpoint(id), { method: 'DELETE' }),
-};
+export const httpApi = createHttpApi();
 
 const messages: Record<string, string> = {
   INVALID_INPUT: '提交内容有误或超出服务限制，请调整链接或问题后重试。',

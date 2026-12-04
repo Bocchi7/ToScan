@@ -1,11 +1,5 @@
-:root { color: #1d2a29; background: #fff; font: 14px/1.5 Inter, "Microsoft YaHei", system-ui, sans-serif; }
-*, *::before, *::after { box-sizing: border-box; }
-body { width: 364px; margin: 0; }
-button, textarea { font: inherit; }
-button { cursor: pointer; }
-button:disabled { opacity: .55; cursor: default; }
-:focus-visible { outline: 2px solid #19866d; outline-offset: 2px; }
-svg { vertical-align: middle; flex-shrink: 0; }
+.panel-notice { padding: 18px; }
+@scope (.picker, .permission-page) {
 header { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid #dce4e0; }
 header h1 { margin: 0; font-size: 17px; flex: 1; }
 .logo { display: grid; place-items: center; width: 32px; height: 32px; color: white; background: #126855; border-radius: 6px; }
@@ -32,12 +26,7 @@ li + li { border-top: 1px solid #edf1ef; }
 .scan-details p { color: #53635e; margin: 4px 0 0; font-size: 12px; }
 .scan-details button { border: 1px solid #dce4e0; border-radius: 5px; padding: 4px 7px; max-width: 100%; overflow-wrap: anywhere; }
 .permission-page > p { margin: 0; padding: 12px 14px; overflow-wrap: anywhere; }
-.failed { padding: 10px 14px; color: #88332a; background: #fff2ef; overflow-wrap: anywhere; }
-.failed p { margin: 0 0 6px; }
-.failed textarea { width: 100%; resize: vertical; }
-footer { display: flex; justify-content: space-between; align-items: center; gap: 9px; padding: 10px 14px; border-top: 1px solid #dce4e0; }
-footer button { margin-left: auto; padding: 7px 11px; min-height: 38px; display: flex; align-items: center; gap: 4px; font-weight: 650; border: 1px solid transparent; border-radius: 5px; }
-.primary { background: #126855; color: white; }
-.primary:not(:disabled):hover { background: #0e5344; }
-.secondary { background: white; color: #0e5344; border-color: #dce4e0; }
-.secondary:not(:disabled):hover { background: #eef7f2; }
+}
+.picker header strong { flex: 1; }
+.picker { border: 1px solid var(--line); border-radius: 6px; }
+.picker .link-list { max-height: 27vh; }

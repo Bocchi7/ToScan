@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, loadEnv } from 'vite';
 import { parseWebUrl } from './src/link-import.ts';
@@ -16,6 +17,14 @@ export default defineConfig(({ mode }) => {
   return {
     root: extension,
     envDir: project,
+    plugins: [{
+      name: 'side-panel-api-permission',
+      generateBundle() {
+        const manifest = JSON.parse(readFileSync(new URL('./extension/public/manifest.json', import.meta.url), 'utf8'));
+        manifest.host_permissions = [url.protocol + '//' + url.hostname + '/*'];
+        this.emitFile({ type: 'asset', fileName: 'manifest.json', source: JSON.stringify(manifest, null, 2) });
+      },
+    }],
     define: { __TOSCAN_WEB_ORIGIN__: JSON.stringify(url.origin) },
     build: {
       outDir: fileURLToPath(new URL('./dist/extension', import.meta.url)),

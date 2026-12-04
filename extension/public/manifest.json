@@ -2,7 +2,23 @@
   "manifest_version": 3,
   "name": "ToScan",
   "version": "0.1.0",
-  "permissions": ["activeTab", "scripting", "webNavigation"],
-  "optional_host_permissions": ["http://*/*", "https://*/*"],
-  "action": { "default_popup": "popup.html" }
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "webNavigation",
+    "sidePanel"
+  ],
+  "optional_host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ],
+  "action": {
+    "default_title": "在侧边栏分析本页协议"
+  },
+  "side_panel": {
+    "default_path": "popup.html"
+  },
+  "background": {
+    "service_worker": "background.js"
+  }
 }

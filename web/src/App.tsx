@@ -10,10 +10,11 @@ import { EvidencePane } from './EvidencePane.tsx';
 import { emptyDraft, emptyWorkspace, loadWorkspace, saveWorkspace, selectCitation } from './workspace.ts';
 import type { EvidenceSelection } from './workspace.ts';
 
-export function App({ api, mockControls, feedbackUrl }: {
-  api: AnalysisApi; mockControls?: React.ReactNode; feedbackUrl?: string;
+export function App({ api, mockControls, feedbackUrl, storageKey, linkPicker }: {
+  api: AnalysisApi; mockControls?: React.ReactNode; feedbackUrl?: string; storageKey?: string;
+  linkPicker?: (rows: string[], change: (rows: string[]) => void) => React.ReactNode;
 }) {
-  const [initial] = useState(loadWorkspace);
+  const [initial] = useState(() => loadWorkspace(storageKey));
   const [workspace, setWorkspace] = useState(initial.workspace);
   const [storageFailed, setStorageFailed] = useState(initial.storageFailed);
   const [pending, setPending] = useState<'submit' | 'clear' | null>(null);
@@ -39,11 +40,11 @@ export function App({ api, mockControls, feedbackUrl }: {
 
   useEffect(() => {
     try {
-      saveWorkspace(workspace);
+      saveWorkspace(workspace, storageKey);
     } catch {
       setStorageFailed(true);
     }
-  }, [workspace]);
+  }, [workspace, storageKey]);
 
   function updateRow(index: number, value: string) {
     setWorkspace((current) => ({ ...current, draft: { ...current.draft, rows: current.draft.rows.map((row, rowIndex) => rowIndex === index ? value : row) } }));
@@ -149,6 +150,10 @@ export function App({ api, mockControls, feedbackUrl }: {
     </header>
     <fieldset disabled={pending !== null}>
       <legend>{analysisId && !expired ? '补充协议链接（可选）' : '协议链接'}</legend>
+      {linkPicker ? <>
+        {linkPicker(draft.rows, changeRows)}
+        {checked && linkRequired && <small role="alert" className="field-error">请先勾选协议。</small>}
+      </> : <>
       <div className="url-list">
         {draft.rows.map((row, index) => {
           const fieldError = (checked && invalid.includes(index)) || (checked && linkRequired && index === 0);
@@ -174,6 +179,7 @@ export function App({ api, mockControls, feedbackUrl }: {
         changeRows([...draft.rows, '']);
         requestAnimationFrame(() => document.getElementById('url-' + draft.rows.length)?.focus());
       }}><Plus size={17} aria-hidden="true" /> 添加链接</button>
+      </>}
       {importNotice && <p className="notice" role="status">{importNotice}</p>}
       <label htmlFor="question" className="question-label">你的问题</label>
       <textarea id="question" name="question" rows={analysisId ? 3 : 4} value={draft.question}

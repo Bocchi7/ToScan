@@ -20,11 +20,11 @@ function validDraft(value: Draft | undefined) {
     value.rows.every((row) => typeof row === 'string');
 }
 
-export function loadWorkspace() {
+export function loadWorkspace(key = storageKey) {
   let workspace = emptyWorkspace();
   let storageFailed = false;
   try {
-    const saved: Workspace | null = JSON.parse(sessionStorage.getItem(storageKey) ?? 'null');
+    const saved: Workspace | null = JSON.parse(sessionStorage.getItem(key) ?? 'null');
     if (saved && validDraft(saved.draft) && Array.isArray(saved.turns) && saved.turns.every(
       ({ input, answer }) => validDraft(input) && typeof answer?.analysisId === 'string' &&
         Array.isArray(answer.sources) && Array.isArray(answer.findings) &&
@@ -43,11 +43,11 @@ export function loadWorkspace() {
   return { workspace, imported, storageFailed };
 }
 
-export function saveWorkspace(workspace: Workspace) {
+export function saveWorkspace(workspace: Workspace, key = storageKey) {
   if (!workspace.turns.length && !workspace.draft.question && workspace.draft.rows.every((row) => !row.trim())) {
-    sessionStorage.removeItem(storageKey);
+    sessionStorage.removeItem(key);
   } else {
-    sessionStorage.setItem(storageKey, JSON.stringify(workspace));
+    sessionStorage.setItem(key, JSON.stringify(workspace));
   }
 }
 
