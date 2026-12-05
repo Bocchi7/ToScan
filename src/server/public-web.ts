@@ -69,27 +69,34 @@ export async function readPublicResource(address: string, signal: AbortSignal, m
   }
 }
 
+type PublicTargets = { address: string; family: number }[];
+
+export async function resolvePublicTargets(url: URL, signal: AbortSignal, publicDns = new Map<string, PublicTargets>()) {
+  const host = url.hostname.replace(/^\[|\]$/g, '');
+  let targets = isIP(host) ? [{ address: host, family: isIP(host) }] : await lookup(host, { all: true });
+  if (needsPolicyDns(host, targets)) {
+    const previous = publicDns.get(host);
+    if (previous) targets = previous;
+    else {
+      const dns = await readResource('https://8.8.8.8/resolve?type=A&name=' + host, signal, 16384, 0);
+      const reply = JSON.parse(dns.body.toString('utf8'));
+      const answers = reply.Status === 0 && Array.isArray(reply.Answer) ? reply.Answer : [];
+      targets = answers.filter((rr: { type: number }) => rr.type === 1)
+        .map((rr: { data: string }) => ({ address: rr.data, family: 4 }));
+      publicDns.set(host, targets);
+    }
+  }
+  if (!targets.length || !targets.every(target => publicAddress(target.address))) throw new ReadError('BLOCKED_URL');
+  return targets;
+}
+
 async function readResource(address: string, signal: AbortSignal, maxBytes: number, maxRedirects: number, origin?: string): Promise<WebResource> {
   let url = parseWebUrl(address);
   const publicDns = new Map<string, { address: string; family: number }[]>();
   for (let hop = 0; hop <= maxRedirects; hop++) {
     signal.throwIfAborted();
     if (!url || (origin && url.origin !== origin)) throw new ReadError('BLOCKED_URL');
-    const host = url.hostname.replace(/^\[|\]$/g, '');
-    let targets = isIP(host) ? [{ address: host, family: isIP(host) }] : await lookup(host, { all: true });
-    if (needsPolicyDns(host, targets)) {
-      const previous = publicDns.get(host);
-      if (previous) targets = previous;
-      else {
-        const dns = await readResource('https://8.8.8.8/resolve?type=A&name=' + host, signal, 16384, 0);
-        const reply = JSON.parse(dns.body.toString('utf8'));
-        const answers = reply.Status === 0 && Array.isArray(reply.Answer) ? reply.Answer : [];
-        targets = answers.filter((rr: { type: number }) => rr.type === 1)
-          .map((rr: { data: string }) => ({ address: rr.data, family: 4 }));
-        publicDns.set(host, targets);
-      }
-    }
-    if (!targets.length || !targets.every(target => publicAddress(target.address))) throw new ReadError('BLOCKED_URL');
+    const targets = await resolvePublicTargets(url, signal, publicDns);
     signal.throwIfAborted();
     const target = targets[0];
     const transport = url.protocol === 'https:' ? https : http;
@@ -113,6 +120,12 @@ async function readResource(address: string, signal: AbortSignal, maxBytes: numb
         continue;
       }
       if (status === 401 || status === 403) throw new ReadError('LOGIN_REQUIRED', status === 403 && !response.headers['www-authenticate'] && url.origin === new URL(address).origin ? address : undefined);
+      // A public HTTPS redirect can end at a visitor gateway. Only the exact
+      // submitted document is eligible for capture, never the gateway page.
+      if (status === 432 && hop > 0 && address.startsWith('https://') && url.protocol === 'https:' &&
+          url.origin !== new URL(address).origin && !response.headers['www-authenticate']) {
+        throw new ReadError('FETCH_FAILED', address, address);
+      }
       const encoding = response.headers['content-encoding']?.trim().toLowerCase() || 'identity';
       if (status < 200 || status >= 300 || Number(response.headers['content-length']) > maxBytes ||
           !['identity', 'gzip'].includes(encoding)) {

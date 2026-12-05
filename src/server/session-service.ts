@@ -43,7 +43,7 @@ function validate(body: unknown, first: boolean, limits: Limits) {
     if (!doc || !urls.has(doc.url) || browserDocuments.some(d => d.url === doc.url) ||
         typeof doc.finalUrl !== 'string' || doc.finalUrl.length > limits.maxUrlLength ||
         (!parseWebUrl(doc.finalUrl) || (new URL(doc.finalUrl).origin !== new URL(doc.url).origin &&
-          !(doc.authorizedRedirect === true && doc.finalUrl.startsWith('https://')))) || !doc.url.startsWith('https://') ||
+          !(doc.authorizedRedirect === true && doc.finalUrl.startsWith('https://')))) || !doc.finalUrl.startsWith('https://') ||
         typeof doc.title !== 'string' || !doc.title.trim() || doc.title.length > 300 ||
         typeof doc.text !== 'string' || doc.text.trim().length < 200) return;
     bytes += Buffer.byteLength(doc.text);

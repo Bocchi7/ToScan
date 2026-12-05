@@ -8,6 +8,24 @@ const url = 'https://example.org/terms';
 const body = { urls: [url], question: 'Who owns my data?', consentToModel: true as const };
 const capture = { url, finalUrl: url, title: 'Terms of Service', text: 'Your data remains yours. '.repeat(12) };
 
+test('an original-only browser request cannot substitute another path or a gateway page', async t => {
+  const service = createService(async () => ({ findings: [], gaps: [] }), async () => {
+    throw new ReadError('FETCH_FAILED', url, url);
+  });
+  t.after(() => service.close());
+  assert.deepEqual(await service.create({ ...body, browserReadUrls: [url] }),
+    { ok: false, code: 'BROWSER_READ_NEEDED', urls: [url], targets: { [url]: url } });
+  const accepted = await service.create({ ...body, browserDocuments: [capture] });
+  assert.ok(accepted.ok);
+  const saved = await service.getDocument(accepted.value.answer.analysisId, 'd1', accepted.value.sessionId);
+  assert.ok(saved.ok && saved.value.url === url && saved.value.readBy === 'browser');
+  for (const finalUrl of [url + '/other', 'https://gateway.example/visit']) {
+    const result = await service.create({ ...body, browserDocuments: [{ ...capture, finalUrl, authorizedRedirect: true }] });
+    assert.ok(result.ok);
+    assert.deepEqual(result.value.answer.gaps, [{ code: 'FETCH_FAILED', url }]);
+  }
+});
+
 test('only a selected, publicly attempted seed can request browser text before model analysis', async t => {
   let calls = 0;
   const analyze: Analyze = async ({ seedResults }) => {

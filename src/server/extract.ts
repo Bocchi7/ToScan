@@ -20,9 +20,12 @@ export interface ExtractedPage {
   links: Array<{ url: string; label: string }>;
   documentFrame?: string;
   replacement?: string;
+  movedOffOrigin?: true;
+  publishedDestination?: string;
   htmlAlternate?: string;
   hasDeferredText?: true;
   awaitingPublishedProse?: true;
+  hasUrlSelectedPanels?: true;
 }
 
 // An explicit stack also handles deeply nested pages without recursive JS calls.
@@ -91,7 +94,7 @@ function documentTabs(group: Element) {
   return { menu, panels, titles };
 }
 
-export function extractPage(html: string, url: string): ExtractedPage {
+export function extractPage(html: string, url: string, rendered = false): ExtractedPage {
   const tree = parse(html);
   const pageUrl = new URL(url);
   // An unlabelled numeric query has no standard tab-selection semantics.
@@ -109,6 +112,7 @@ export function extractPage(html: string, url: string): ExtractedPage {
   const tabPanels = new Set<Element>();
   const alternates: string[] = [];
   let main: Element | undefined;
+  let linkedPolicyHeading: Element | undefined;
   let article: Element | undefined;
   const legacyArticles: Element[] = [];
   const frames: string[] = [];
@@ -118,12 +122,32 @@ export function extractPage(html: string, url: string): ExtractedPage {
   const headings = new Map<string,string>();
   const emptyPanels = new Map<string,Element>();
   let hasSerializedParagraphs = false;
+  let policyApp: Element | undefined;
+  let language = '';
+  let localizedText = false;
+  let offersChinese = false;
+  let needsVisibilityCheck = false;
+  let hasUrlSelectedPanels = false;
   let base = url;
   let baseFound = false;
   const links = new Map<string, string>();
   visit(tree, node => {
     if (!('tagName' in node)) return;
     const tag = node.tagName;
+    if (tag === 'html') language = attribute(node, 'lang') ?? '';
+    if (attribute(node, 'data-i18n') && ['p','li','h1','h2'].includes(tag)) localizedText = true;
+    if (/^zh\b/i.test(attribute(node, 'data-lang') ?? '')) offersChinese = true;
+    if (!rendered && tag === 'p' && attribute(node, 'class')?.split(/\s+/).includes('visually-hidden')) needsVisibilityCheck = true;
+    if (tag === 'div' && /^(?:root|app|__next)$/i.test(attribute(node, 'id') ?? '') &&
+        /(?:privacy|terms|agreement|protocol)/i.test(pageUrl.pathname + ' ' + title)) policyApp ??= node;
+    if (tag === 'script' && pageUrl.search && !attribute(node, 'src')) {
+      const script = node.childNodes.map(child => 'value' in child ? child.value : '').join('');
+      if (/\.hide\(\)/.test(script) && /\.show\(\)/.test(script)) {
+        for (const match of script.matchAll(/(?:document\.URL|location\.href)\.(?:indexOf|includes)\(\s*['"]([^'"]+)['"]\s*\)/g)) {
+          if (match[1].includes('=') && pageUrl.search.slice(1).split('&').includes(match[1])) hasUrlSelectedPanels = true;
+        }
+      }
+    }
     if (tag === 'button' && attribute(node, 'aria-expanded') !== undefined &&
         node.parentNode && 'tagName' in node.parentNode && /^h[1-6]$/.test(node.parentNode.tagName)) {
       const heading = node.parentNode;
@@ -166,10 +190,13 @@ export function extractPage(html: string, url: string): ExtractedPage {
       if (redirect) replacements.push(redirect[1] ?? redirect[2] ?? redirect[3]);
     }
     if (tag === 'script' && attribute(node, 'src') === undefined && attribute(node, 'nomodule') === undefined &&
-        !attribute(node, 'type') && node.parentNode && 'tagName' in node.parentNode && ['head', 'body'].includes(node.parentNode.tagName)) {
+        /^(?:text\/javascript|application\/javascript)?$/i.test(attribute(node, 'type') ?? '') &&
+        node.parentNode && 'tagName' in node.parentNode && ['head', 'body'].includes(node.parentNode.tagName)) {
       const script = node.childNodes.map(child => 'value' in child ? child.value : '').join('').trim();
       const match = /^(?:window\.)?location\.replace\(\s*(['"])([^'"\\\s]+)\1\s*\)\s*;?$/.exec(script);
       if (match) replacements.push(match[2]);
+      const assignment = /^(?:window\.)?location\.href\s*=\s*(['"])([^'"\\\s]+)\1\s*;?$/.exec(script);
+      if (assignment) replacements.push(assignment[2]);
     }
     if (styledHidden(node) && !disclosureRegions.has(node)) {
       // Some accordions animate a wrapper around their named panel. Include
@@ -188,6 +215,8 @@ export function extractPage(html: string, url: string): ExtractedPage {
     }
     if (tag === 'title' && !title) title = textOf(node);
     if (tag === 'main' || attribute(node, 'role') === 'main') main ??= node;
+    if (attribute(node, 'id') && /^h[1-6]$/.test(tag) && '#' + attribute(node, 'id') === pageUrl.hash &&
+        /^(?:privacy policy|terms of service|隐私政策|用户协议)$/i.test(textOf(node))) linkedPolicyHeading = node;
     if (['main', 'div', 'section', 'article'].includes(tag)) {
       const tabs = documentTabs(node);
       if (tabs) {
@@ -258,6 +287,17 @@ export function extractPage(html: string, url: string): ExtractedPage {
   const richText = richTextWidgets.length === 1 ? richTextWidgets[0] : undefined;
   const entry = entryContents.length === 1 && textOf(entryContents[0]).length >= 500 ? entryContents[0] : undefined;
   const legalPage = /terms|privacy|agreement|隐私|协议/i.test(title);
+  // A title-only main landmark may sit inside the first of several document sections.
+  if (main && legalPage && textOf(main).length < 100) {
+    let ancestor: Node | null = main;
+    while (ancestor && 'tagName' in ancestor && ancestor.tagName !== 'section') ancestor = ancestor.parentNode;
+    const group = ancestor && 'parentNode' in ancestor ? ancestor.parentNode : undefined;
+    if (group && 'tagName' in group) {
+      const sections = children(group);
+      if (sections[0] === ancestor && sections.every(el => el.tagName === 'section') &&
+          sections.slice(1).some(el => textOf(el).length >= 500)) main = group;
+    }
+  }
   const published = legalPage && flight.length && (emptyPanels.size || hasSerializedParagraphs)
     ? publishedContent(flight, headings, url, title) : undefined;
   for (const [id, panel] of emptyPanels) {
@@ -266,9 +306,23 @@ export function extractPage(html: string, url: string): ExtractedPage {
     panel.childNodes = parseFragment(body).childNodes;
     disclosureRegions.add(panel);
   }
-  visit(main ?? mount ?? (article && !tabPanels.has(article) ? article : undefined) ?? entry ?? legacyArticle ?? contentRoot ?? richText ?? proseRoot ?? tree, node => {
+  let root: Node = main ?? mount ?? (article && !tabPanels.has(article) ? article : undefined) ?? entry ?? policyApp ?? legacyArticle ?? contentRoot ?? richText ?? proseRoot ?? tree;
+  if (!legalPage && linkedPolicyHeading?.parentNode) {
+    const level = linkedPolicyHeading.tagName;
+    const siblings = linkedPolicyHeading.parentNode.childNodes;
+    const start = siblings.indexOf(linkedPolicyHeading);
+    const next = siblings.findIndex((node, i) => i > start && 'tagName' in node &&
+      /^h[1-6]$/.test(node.tagName) && node.tagName <= level);
+    if (next > start) root = { nodeName: '#document-fragment', childNodes: siblings.slice(start, next) };
+  }
+  visit(root, node => {
     if ('value' in node && node.nodeName === '#text') parts.push(node.value);
     if (!('tagName' in node)) return;
+    if (!rendered && node.tagName === 'script' && node.parentNode && 'tagName' in node.parentNode &&
+        node.parentNode.tagName === 'p' && !attribute(node, 'src') &&
+        node.childNodes.some(child => 'value' in child && /\bdocument\.write(?:ln)?\s*\(/.test(child.value))) {
+      hasDeferredText = true;
+    }
     // An inline action can be part of a clause ("open the cookie preferences
     // center"). Keep its label when it sits within a sentence.
     const inlineLabel = node.tagName === 'button' && attribute(node, 'type') === 'button' &&
@@ -308,14 +362,27 @@ export function extractPage(html: string, url: string): ExtractedPage {
   }
   const documentFrame = sameOriginDocument(frames);
   const replacement = sameOriginDocument(replacements);
+  if (!replacement && replacements.some(value => {
+    const destination = URL.parse(value, base);
+    return destination && ['http:', 'https:'].includes(destination.protocol) && destination.origin !== pageUrl.origin;
+  })) {
+    // An unconditional document move invalidates the old page's clauses.
+    // Keep cross-origin script navigation outside the static reader.
+    const destination = replacements.length === 1 ? URL.parse(replacements[0], base) : undefined;
+    return { url, title, links: [], paragraphs: [], movedOffOrigin: true,
+      ...(destination && parseWebUrl(destination.href) && { publishedDestination: destination.href }) };
+  }
   const htmlAlternate = sameOriginDocument(alternates);
-  const awaitingPublishedProse = hasSerializedParagraphs && /terms|privacy|agreement|隐私|协议/i.test(title) &&
+  const awaitingPublishedProse = needsVisibilityCheck || (localizedText && offersChinese && !/^zh\b/i.test(language)) ||
+    !!policyApp && !textOf(policyApp).trim() ||
+    hasSerializedParagraphs && /terms|privacy|agreement|隐私|协议/i.test(title) &&
     !paragraphs.some(paragraph => paragraph.text.length >= 140);
   if (awaitingPublishedProse && published?.document) {
     const content = extractPage('<main>' + published.document + '</main>', url);
     if (content.paragraphs.length) return { ...content, title };
   }
   return { url, title: title || new URL(url).hostname, paragraphs, ...(hasDeferredText ? { hasDeferredText: true } : {}),
+    ...(hasUrlSelectedPanels ? { hasUrlSelectedPanels: true } : {}),
     ...(awaitingPublishedProse ? { awaitingPublishedProse: true } : {}),
     ...(documentFrame && { documentFrame }),
     ...(replacement && { replacement }), ...(htmlAlternate && { htmlAlternate }),

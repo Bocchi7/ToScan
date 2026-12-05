@@ -11,6 +11,9 @@ const policy = "sandbox allow-scripts allow-same-origin; default-src 'none'; scr
 
 export function hasBody(page: ExtractedPage) {
   if (page.awaitingPublishedProse) return false;
+  const networkNotice = /^(?:当前)?网络(?:异常|错误|出现了?(?:一些)?问题)[，,。 ]*(?:请稍后(?:再试|重试))?[。.!！]?$/u;
+  if (page.paragraphs.length === 1 && networkNotice.test(page.paragraphs[0].text.trim())) return false;
+  if (page.paragraphs.every(p => /^(?:下载|下載|download)$/iu.test(p.text.trim()))) return false;
   if (page.paragraphs.length === 1 && /^(?:选择版本|select (?:a )?version)\s*[:：]?$/iu.test(page.paragraphs[0].text.trim())) return false;
   const shortError = /^(?:(?:很抱歉|对不起)[！!，, ]*)?(?:您(?:浏览|访问)的)?(?:网页|页面)(?:不存在|已删除)|^(?:404\s*[-:：]?\s*)?page not found\b/iu;
   if (page.paragraphs.length <= 6 && page.paragraphs.every(p => p.text.length < 100) &&
@@ -81,16 +84,40 @@ export async function renderPage(initial: WebResource, parent: AbortSignal, read
         await route.abort().catch(() => {});
       }
     });
+    const initialPage = extractPage(initial.body.toString('utf8'), initial.url);
+    const initialParagraphs = initialPage.hasUrlSelectedPanels ? initialPage.paragraphs.map(p => p.text).join('\n') : undefined;
     await page.goto(initial.url, { waitUntil: 'domcontentloaded', timeout: limits.renderTimeoutMs });
     let frameRead = false;
+    let lastProse: string | undefined;
+    let unchangedSince = 0;
     while (!signal.aborted) {
       const html = await page.evaluate(max => {
-        const content = document.documentElement.outerHTML;
-        return content.length <= max ? content : null;
+        const root = document.documentElement;
+        if (root.outerHTML.length > max) return null;
+        const copy = root.cloneNode(true) as HTMLElement;
+        const nodes = root.querySelectorAll('body *');
+        const copies = copy.querySelectorAll('body *');
+        const controlled = new Set(Array.from(root.querySelectorAll('[aria-controls]'), el => el.getAttribute('aria-controls')));
+        const regionAncestors = new Set<Element>();
+        for (const region of root.querySelectorAll('[role=region]')) {
+          for (let el: Element | null = region; el && !regionAncestors.has(el); el = el.parentElement) regionAncestors.add(el);
+        }
+        for (let i = 0; i < nodes.length; i++) {
+          const node = nodes[i];
+          if ((node.childElementCount || node.matches('p.visually-hidden')) && !node.matches('script,style,template') && !controlled.has(node.id) &&
+              !regionAncestors.has(node) && getComputedStyle(node).display === 'none') copies[i].setAttribute('hidden', '');
+        }
+        return copy.outerHTML;
       }, limits.maxResponseBytes);
       if (html === null || Buffer.byteLength(html) > limits.maxResponseBytes) throw new ReadError('TEXT_UNAVAILABLE');
-      const result = extractPage(html, initial.url);
-      if (hasBody(result) && !result.hasDeferredText) return result;
+      const result = extractPage(html, initial.url, true);
+      const stillMounting = initialPage.awaitingPublishedProse && result.paragraphs.every(p => p.text.length < 40);
+      if (hasBody(result) && !stillMounting && !result.hasDeferredText &&
+          (initialParagraphs === undefined || result.paragraphs.some(p => p.text.length >= 60 && !initialParagraphs.includes(p.text)))) {
+        const prose = JSON.stringify(result.paragraphs);
+        if (prose !== lastProse) { lastProse = prose; unchangedSince = Date.now(); }
+        else if (Date.now() - unchangedSince >= 450) return result;
+      } else lastProse = undefined;
       // A shell may insert its only document frame after it runs. Keep frame
       // navigation disabled and read the same-origin HTML as inert text.
       if (!frameRead && !hasBody(result) && result.documentFrame && remaining > 0 && ++requests <= 64) {

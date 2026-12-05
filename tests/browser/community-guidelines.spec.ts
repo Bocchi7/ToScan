@@ -12,3 +12,15 @@ test('reads a short community charter while excluding unrelated page sections', 
   await page.evaluate(() => { document.title = 'Help center'; });
   expect(await page.evaluate(visiblePolicy, 'null')).toBeUndefined();
 });
+
+test('reads a branded block-layout privacy document but excludes form pages', async ({ page }) => {
+  await page.setContent('<main><div>Example 隐私保护指引</div>' +
+    ['Account identifiers', 'Contact details', 'Usage preferences'].map(subject =>
+      '<div>' + subject + ' are only used with your permission to provide the requested service.</div>').join('') + '</main><footer>Support</footer>');
+  const doc = await page.evaluate(visiblePolicy, 'null');
+  expect(doc?.title).toBe('Example 隐私保护指引');
+  expect(doc?.text).toContain('Usage preferences');
+  expect(doc?.text).not.toContain('Support');
+  await page.locator('main').evaluate(el => el.append(document.createElement('input')));
+  expect(await page.evaluate(visiblePolicy, 'null')).toBeUndefined();
+});

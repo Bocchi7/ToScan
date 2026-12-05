@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { buildImportUrl, parseWebUrl } from '../../src/link-import.ts';
 import { collect } from './collect.ts';
+import { authorize } from './authorize.ts';
 import { highlightSelection, readPageSelection } from './highlight.ts';
 import './popup.css';
 
@@ -85,11 +86,9 @@ function Popup() {
     setOpening(true);
     setFailed(false);
     try {
-      const secure = urls.map(value => new URL(value)).filter(url => url.protocol === 'https:');
-      const origins = [...new Set(secure.map(url => url.origin + '/*'))];
-      const granted = origins.length > 0 && await chrome.permissions.request({ origins }).catch(() => false);
-      if (granted) {
-        const opened = await chrome.runtime.sendMessage({ type: 'import', urls, allowed: secure.map(url => url.href) });
+      const allowed = await authorize(urls);
+      if (allowed.length) {
+        const opened = await chrome.runtime.sendMessage({ type: 'import', urls, allowed });
         if (!opened) throw new Error('Import failed');
       } else {
         await chrome.tabs.create({ url: buildImportUrl(__TOSCAN_WEB_ORIGIN__, urls) });
