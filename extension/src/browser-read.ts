@@ -1,4 +1,5 @@
 import type { BrowserDocument } from '../../src/contracts.ts';
+import { secureCaptureUrl } from '../../src/link-import.ts';
 
 // Executed in the isolated world of the top frame. Return visible policy text
 // only; never serialize the document, form values, cookies or page state.
@@ -18,19 +19,21 @@ export function visiblePolicy(origin: string, expectedUrl?: string) {
     });
     standalone = true;
   }
-  // Short community charters can use plain blocks for both headings and paragraphs.
-  let charterRoot: HTMLElement | null = null;
-  if (!headings.length && /(?:社区公约|社群公约|社区准则|community guidelines)$/iu.test(document.title.trim())) {
-    const titles = [...document.querySelectorAll<HTMLElement>('h1,h2,div,span')].filter(el =>
-      !el.childElementCount && el.checkVisibility() && !el.closest('form,nav,header,footer,aside') &&
-      /^(?:社区公约|社群公约|社区准则|community guidelines)$/iu.test(el.innerText.trim()));
-    if (titles.length === 1) {
-      const title = titles[0];
-      for (let el = title.parentElement; el && el !== document.body; el = el.parentElement) {
-        if (!el.innerText.trimStart().startsWith(title.innerText.trim()) || el.querySelector('form,input,textarea,[contenteditable=true]')) break;
-        const paragraphs = [...el.querySelectorAll<HTMLElement>('div,p')].filter(node =>
-          !node.childElementCount && node.checkVisibility() && node.innerText.trim().length >= 28 && /[。.!?！？]/u.test(node.innerText));
-        if (paragraphs.length >= 3) { charterRoot = el; headings = titles; break; }
+  // Some standalone policies use styled blocks for both title and prose.
+  let blockRoot: HTMLElement | null = null;
+  if (!headings.length) {
+    const firstLine = document.body.innerText.trimStart().split('\n', 1)[0].trim();
+    const charter = /^(?:社区公约|社群公约|社区准则|community guidelines)$/iu;
+    const policy = /(?:隐私(?:政策|声明|保护指引)|(?:用户|服务|使用)协议|服务条款)$/u;
+    if (firstLine.length <= 64 && (policy.test(firstLine) ||
+        (charter.test(firstLine) && document.title.toLowerCase().trim().endsWith(firstLine.toLowerCase())))) {
+      const title = [...document.querySelectorAll<HTMLElement>('h1,h2,p,div,span')].find(el =>
+        !el.childElementCount && el.checkVisibility() && !el.closest('nav,header,footer,form') &&
+        el.innerText.trim() === firstLine);
+      for (let el = title?.parentElement; el && el !== document.body; el = el.parentElement) {
+        if (!el.innerText.trimStart().startsWith(firstLine) || el.querySelector('form,input,textarea,[contenteditable=true]')) break;
+        const prose = el.innerText.split(/\n+/u).filter(line => line.trim().length >= 28 && /[。.!?！？]/u.test(line));
+        if (title && new Set(prose).size >= 3) { blockRoot = el; headings = [title]; break; }
       }
     }
   }
@@ -40,10 +43,17 @@ export function visiblePolicy(origin: string, expectedUrl?: string) {
   }
   if (headings.length !== 1) return;
   const heading = headings[0];
-  let root = charterRoot ?? (standalone ? null : heading.closest<HTMLElement>('main,article,[role=main]'));
+  let root = blockRoot ?? (standalone ? null : heading.closest<HTMLElement>('main,article,[role=main]'));
   if (!root) {
     root = heading.parentElement;
-    while (root && root !== document.body && !(root.innerText.length >= 500 &&
+    // Standalone summaries can lay out all clauses in divs and lists.
+    if (root && root !== document.body && heading.innerText.trim() === document.title.trim() &&
+        root.innerText.trimStart().startsWith(heading.innerText.trim()) &&
+        !root.querySelector('form,input,textarea,[contenteditable=true]') &&
+        new Set(root.innerText.split(/\n+/u).filter(line => line.trim().length >= 28 && /[。.!?！？]/u.test(line))).size >= 3) {
+      blockRoot = root;
+    }
+    while (!blockRoot && root && root !== document.body && !(root.innerText.length >= 500 &&
       (standalone ? root.innerText.trimStart().startsWith(heading.innerText.trim()) &&
         root.querySelectorAll('p').length >= 3 : root.querySelector('h2,h3') ||
         (root.innerText.trimStart().startsWith(heading.innerText.trim()) && root.querySelectorAll('p').length >= 3))))
@@ -94,11 +104,13 @@ async function requestDestination(source: string, target: URL) {
 }
 
 export async function captureSelected(url: string, expectedUrl?: string): Promise<BrowserDocument | undefined> {
-  const origin = new URL(url).origin;
-  if (new URL(url).protocol !== 'https:' || !await chrome.permissions.contains({ origins: [origin + '/*'] })) return;
+  const start = secureCaptureUrl(url);
+  if (!start || (start.href !== url && !expectedUrl)) return;
+  const origin = start.origin;
+  if (!await chrome.permissions.contains({ origins: [origin + '/*'] })) return;
   const target = expectedUrl ? new URL(expectedUrl) : undefined;
-  if (target && (target.protocol !== 'https:' || target.username || target.password || target.origin === origin)) return;
-  const tab = await chrome.tabs.create({ url, active: false });
+  if (target && (target.protocol !== 'https:' || target.username || target.password || (target.origin === origin && expectedUrl !== start.href))) return;
+  const tab = await chrome.tabs.create({ url: start.href, active: false });
   if (tab.id === undefined) return;
   const tabId = tab.id;
   try {
@@ -107,10 +119,10 @@ export async function captureSelected(url: string, expectedUrl?: string): Promis
     let deadline = Date.now() + 18_000;
     while (Date.now() < deadline) {
       await new Promise(resolve => setTimeout(resolve, 450));
-      if (target && !authorized) {
+      if (target && target.origin !== origin && !authorized) {
         const document = await chrome.webNavigation.getFrame({ tabId, frameId: 0 }).catch(() => null);
         if (document?.url !== target.href) continue;
-        if (!await requestDestination(url, target)) return;
+        if (!await requestDestination(start.href, target)) return;
         authorized = true;
         deadline = Date.now() + 18_000;
       }
@@ -118,7 +130,7 @@ export async function captureSelected(url: string, expectedUrl?: string): Promis
         .catch(() => []);
       const now = frame?.result;
       if (now && previous?.text === now.text && previous.finalUrl === now.finalUrl &&
-          new TextEncoder().encode(now.text).length <= 240_000) return { url, ...now, ...(authorized && { authorizedRedirect: true as const }) };
+          new TextEncoder().encode(now.text).length <= 240_000) return { url, ...now, ...((authorized || start.href !== url) && { authorizedRedirect: true as const }) };
       previous = now;
     }
   } finally { await chrome.tabs.remove(tabId).catch(() => {}); }

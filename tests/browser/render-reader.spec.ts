@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { hasBody } from '../../src/server/render-page.ts';
 import { createPageReader } from '../../src/server/page-reader.ts';
 import type { WebResource } from '../../src/server/public-web.ts';
 
@@ -65,4 +66,43 @@ test('reads the single same-origin frame inserted by a policy shell as static HT
   expect(result.url).toBe(frameUrl);
   expect(result.paragraphs[0].text).toBe('Users can delete their account.');
   expect(calls).toEqual([url, frameUrl]);
+});
+
+test('download controls alone do not count as an agreement body', () => {
+  const page = { url, title: 'Privacy', links: [], paragraphs: ['下载', '下载'].map((text, i) =>
+    ({ id: 'p' + i, section: null, text })) };
+  expect(hasBody(page)).toBe(false);
+  page.paragraphs[0].text = 'Users may download a copy of their account data.';
+  expect(hasBody(page)).toBe(true);
+});
+
+test('a standalone network failure notice is not a policy', () => {
+  const page = { url, title: 'Privacy', links: [], paragraphs: [{ id: 'p1', section: null, text: '当前网络出现了一些问题，请稍后再试' }] };
+  expect(hasBody(page)).toBe(false);
+  page.paragraphs[0].text = '网络异常时，客户端会在用户授权后记录错误日志。';
+  expect(hasBody(page)).toBe(true);
+});
+
+test('waits for a policy app even when the surrounding page contains navigation', async () => {
+  const sentence = 'Account holders can request erasure of their personal information.';
+  const html = '<title>Company</title><div>Shopping cart and customer support</div><div id="root"></div>' +
+    '<script>setTimeout(() => document.querySelector("#root").textContent = ' + JSON.stringify(sentence) + ', 300)</script>';
+  const read = createPageReader(async () => ({ url, contentType: 'text/html', body: Buffer.from(html) }));
+  const result = await read(url, new AbortController().signal);
+  expect(result.paragraphs.map(p => p.text)).toEqual([sentence]);
+});
+
+test('omits the CSS-hidden mobile copy after rendering a policy shell', async () => {
+  const text = 'Users may request the deletion of their account and personal data.';
+  const html = '<style>.mobile {display:none}</style><main></main><script>document.querySelector("main").innerHTML=' +
+    JSON.stringify('<section><p>' + text + '</p></section><section class="mobile"><p>' + text + '</p></section>') + '</script>';
+  const read = createPageReader(async () => ({ url, contentType: 'text/html', body: Buffer.from(html) }));
+  expect((await read(url, new AbortController().signal)).paragraphs.map(p => p.text)).toEqual([text]);
+});
+
+test('does not return the default tab for a URL that switches documents', async () => {
+  const address = url + '?view=privacy';
+  const html = '<main>Default terms of service.</main><script>if(document.URL.includes("view=privacy")){$(".terms").hide();$(".privacy").show()}</script>';
+  const read = createPageReader(async () => ({ url: address, contentType: 'text/html', body: Buffer.from(html) }));
+  await expect(read(address, new AbortController().signal, () => false)).rejects.toMatchObject({ code: 'TEXT_UNAVAILABLE' });
 });

@@ -1,10 +1,11 @@
 import config from '../../config/default.json' with { type: 'json' };
 import { extractPage, type ExtractedPage } from './extract.ts';
-import { ReadError, readPublicResource, type WebResource } from './public-web.ts';
+import { ReadError, readPublicResource, resolvePublicTargets, type WebResource } from './public-web.ts';
 import { hasBody, renderPage } from './render-page.ts';
 import { readBilibiliPolicy } from './bilibili-policy.ts';
 import { createHash } from 'node:crypto';
 import verifiedCopies from '../../config/verified-policy-copies.json' with { type: 'json' };
+import { secureCaptureUrl } from '../link-import.ts';
 
 export type PageReader = (url: string, signal: AbortSignal, claimRender?: () => boolean, browserAvailable?: boolean) => Promise<ExtractedPage>;
 const limits = config.limits;
@@ -19,7 +20,7 @@ function decode(resource: WebResource) {
 }
 
 export function createPageReader(read = readPublicResource): PageReader {
-  return async (url, signal, claimRender = () => limits.maxRenderAttempts > 0, browserAvailable = false) => {
+  const readDocument: PageReader = async (url, signal, claimRender = () => limits.maxRenderAttempts > 0, browserAvailable = false) => {
     const initial = await read(url, AbortSignal.any([signal, AbortSignal.timeout(limits.fetchTimeoutMs)]),
       limits.maxResponseBytes);
     const mime = initial.contentType.split(';')[0].trim().toLowerCase();
@@ -47,7 +48,19 @@ export function createPageReader(read = readPublicResource): PageReader {
     let renderResource = initial;
     let html = decode(initial);
     const result = extractPage(html, initial.url);
-    let staticBody = !result.replacement && hasBody(result) ? result : undefined;
+    if (result.movedOffOrigin) {
+      if (browserAvailable && url.startsWith('https://') && initial.url.startsWith('https://') && result.publishedDestination) {
+        const target = secureCaptureUrl(result.publishedDestination);
+        if (target && !target.port) {
+          // Do not follow cross-origin scripts on the server. Offer the exact
+          // public destination for separately authorized browser capture.
+          await resolvePublicTargets(target, signal);
+          throw new ReadError('TEXT_UNAVAILABLE', url, target.href);
+        }
+      }
+      throw new ReadError('TEXT_UNAVAILABLE');
+    }
+    let staticBody = !result.replacement && !result.hasUrlSelectedPanels && hasBody(result) ? result : undefined;
     if (staticBody && !staticBody.hasDeferredText) return staticBody;
     // A legacy viewer may put its entire document in one same-origin frame.
     // Read only one static document and share the wrapper's byte allowance.
@@ -60,7 +73,7 @@ export function createPageReader(read = readPublicResource): PageReader {
           /^(?:text\/html|application\/xhtml\+xml)(?:\s*;|$)/i.test(frame.contentType)) {
         html = decode(frame);
         const document = extractPage(html, frame.url);
-        if (document.replacement) throw new ReadError('TEXT_UNAVAILABLE');
+        if (document.replacement || document.movedOffOrigin) throw new ReadError('TEXT_UNAVAILABLE');
         if (hasBody(document)) {
           if (!document.hasDeferredText) return document;
           staticBody = document;
@@ -83,6 +96,25 @@ export function createPageReader(read = readPublicResource): PageReader {
       signal.throwIfAborted();
       if (staticBody) return staticBody;
       throw new ReadError('TEXT_UNAVAILABLE', browserSource, browserTarget);
+    }
+  };
+  return async (url, signal, claimRender, browserAvailable) => {
+    try {
+      return await readDocument(url, signal, claimRender, browserAvailable);
+    } catch (error) {
+      if (!browserAvailable || !(error instanceof ReadError) || error.code !== 'TEXT_UNAVAILABLE' || !url.startsWith('http://')) throw error;
+      const secure = secureCaptureUrl(url);
+      if (!secure) throw error;
+      try {
+        // Independently establish the public HTTPS destination. Do not trust
+        // a redirect learned only from a cleartext response.
+        return await readDocument(secure.href, signal, () => false, true);
+      } catch (verified) {
+        if (!(verified instanceof ReadError) || verified.browserSource !== secure.href) throw verified;
+        const target = verified.browserTarget ?? secure.href;
+        if (!target.startsWith('https://')) throw error;
+        throw new ReadError(verified.code, url, target);
+      }
     }
   };
 }

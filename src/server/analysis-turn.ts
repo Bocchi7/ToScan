@@ -92,12 +92,12 @@ export async function analyzeTurn(record: Conversation, question: string, urls: 
         page = await read(url, signal, () => renderAttempts++ < limits.maxRenderAttempts, browserAvailable);
       } catch (error) {
         signal.throwIfAborted();
-        if (!urls.includes(url) || !url.startsWith('https://') || !(error instanceof ReadError) ||
-            error.browserSource !== url) throw error;
+        if (!urls.includes(url) || !(error instanceof ReadError) || error.browserSource !== url ||
+            (!url.startsWith('https://') && !error.browserTarget?.startsWith('https://'))) throw error;
         if (browser.browserReadUrls?.includes(url)) requested.push(url);
         const capture = browser.browserDocuments?.find(d => d.url === url);
         if (error.browserTarget) targets[url] = error.browserTarget;
-        if (!capture || (error.browserTarget ? capture.finalUrl !== error.browserTarget || !capture.authorizedRedirect :
+        if (!capture || (error.browserTarget ? capture.finalUrl !== error.browserTarget || (error.browserTarget !== url && !capture.authorizedRedirect) :
           new URL(capture.finalUrl).origin !== new URL(url).origin)) throw error;
         const lines = capture.text.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
         page = { url: capture.finalUrl, title: capture.title, links: [],

@@ -2,8 +2,32 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createPageReader } from './page-reader.ts';
 import { extractPage } from './extract.ts';
-import { needsPolicyDns } from './public-web.ts';
+import { needsPolicyDns, ReadError } from './public-web.ts';
 import { hasBody } from './render-page.ts';
+
+test('a policy heading fragment on a product page ends at its next peer heading', () => {
+  const doc = extractPage('<title>Product</title><main><p>Offers</p><h2 id="privacy">Privacy Policy</h2>' +
+    '<p>Account data stays on your device.</p><h2>Downloads</h2><p>Buy now</p></main>',
+    'https://example.org/product#privacy');
+  assert.deepEqual(doc.paragraphs.map(p => p.text), ['Account data stays on your device.']);
+});
+
+test('a title-only landmark keeps the surrounding policy sections without the site footer', () => {
+  const clause = 'We process your information only to provide this service. '.repeat(10);
+  const doc = extractPage('<title>Privacy Policy</title><div><section><div role="main">Privacy</div></section>' +
+    '<section><p>' + clause + '</p></section><section>Contact us</section></div><footer>Other products</footer>',
+    'https://example.org/privacy');
+  assert.ok(doc.paragraphs.some(p => p.text === clause.trim()));
+  assert.ok(!doc.paragraphs.some(p => p.text.includes('Other products')));
+});
+
+test('inline contact text written during rendering requests a visible snapshot', () => {
+  const url = 'https://example.org/privacy';
+  assert.ok(extractPage('<p>Privacy contact: <script>document.write(contact)</script></p>', url).hasDeferredText);
+  const snapshot = extractPage('<p>Privacy contact: privacy@example.org</p>', url, true);
+  assert.equal(snapshot.hasDeferredText, undefined);
+  assert.equal(snapshot.paragraphs[0]?.text, 'Privacy contact: privacy@example.org');
+});
 
 test('a version picker by itself cannot satisfy a policy read', () => {
   const doc = extractPage('<title>用户协议</title><p>选择版本：</p>', 'https://example.org/policy');
@@ -18,6 +42,31 @@ test('only a same-origin empty response hands its original URL to an available b
     await assert.rejects(read(url, new AbortController().signal, () => false, true),
       { code: 'TEXT_UNAVAILABLE', browserSource: final === url ? url : undefined });
   }
+});
+
+test('a legacy HTTP link uses the landing page verified by the HTTPS retry', async () => {
+  const original = 'http://example.org/terms';
+  const secure = 'https://example.org/terms';
+  const verified = 'https://policy.example/terms';
+  const attempts: string[] = [];
+  const read = createPageReader(async address => {
+    attempts.push(address);
+    return { url: address === secure ? verified : 'https://stale.example/terms',
+      body: Buffer.from('<main></main>'), contentType: 'text/html' };
+  });
+  await assert.rejects(read(original, new AbortController().signal, () => false, true),
+    { code: 'TEXT_UNAVAILABLE', browserSource: original, browserTarget: verified });
+  assert.deepEqual(attempts, [original, secure]);
+});
+
+test('a blocked HTTPS retry cannot authorize capture of a legacy HTTP link', async () => {
+  const original = 'http://example.org/terms';
+  const read = createPageReader(async address => {
+    if (address !== original) throw new ReadError('BLOCKED_URL');
+    return { url: original, body: Buffer.alloc(0), contentType: 'text/html' };
+  });
+  await assert.rejects(read(original, new AbortController().signal, () => false, true),
+    { code: 'BLOCKED_URL', browserSource: undefined, browserTarget: undefined });
 });
 
 test('the byte order mark identifies UTF-16 pages without a declared charset', async () => {
@@ -123,6 +172,9 @@ for (const [name, html] of [
 }
 
 test('only unconditional same-origin document links qualify', () => {
+  const moved = extractPage('<script type="text/javascript">window.location.href="https://other.example/policy";</script><p>Stale policy</p>', url);
+  assert.equal(moved.movedOffOrigin, true);
+  assert.deepEqual(moved.paragraphs, []);
   for (const content of ['3; url=/current', '0; url=https://other.example/path', '0; url=#/terms']) {
     assert.equal(extractPage('<head><meta http-equiv="refresh" content="' + content + '"></head>', url).replacement, undefined);
   }
