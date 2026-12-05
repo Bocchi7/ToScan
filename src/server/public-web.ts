@@ -46,7 +46,7 @@ export interface WebResource {
 }
 
 const unzip = promisify(gunzip);
-const publicPolicyHosts = new Set(['www.bilibili.com', 'activity.hdslb.com', 'i0.hdslb.com',
+const publicPolicyHosts = new Set(['www.bilibili.com', 'member.bilibili.com', 'activity.hdslb.com', 'i0.hdslb.com',
   'www.douyin.com', 'sf3-cdn-tos.douyinstatic.com']);
 
 /** Only re-resolve known or explicitly configured public hosts when local DNS returns exclusively fake IPs.

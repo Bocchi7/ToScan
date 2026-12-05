@@ -51,3 +51,18 @@ test('cancelling a turn closes the browser and cancels a pending document reques
   await rejected;
   expect(childSignal?.aborted).toBe(true);
 });
+
+test('reads the single same-origin frame inserted by a policy shell as static HTML', async () => {
+  const frameUrl = 'https://policy.example/policy.html?v=2';
+  const shell = "<title>Privacy policy</title><body><script>const f=document.createElement('iframe');f.src='/policy.html?v=2';document.body.append(f)</script>";
+  const calls: string[] = [];
+  const read = createPageReader(async (address, _signal, _maxBytes, origin) => {
+    calls.push(address);
+    if (address === frameUrl) expect(origin).toBe('https://policy.example');
+    return { url: address, contentType: 'text/html', body: Buffer.from(address === url ? shell : '<main>Users can delete their account.</main>') };
+  });
+  const result = await read(url, new AbortController().signal);
+  expect(result.url).toBe(frameUrl);
+  expect(result.paragraphs[0].text).toBe('Users can delete their account.');
+  expect(calls).toEqual([url, frameUrl]);
+});

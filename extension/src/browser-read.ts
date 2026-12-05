@@ -2,7 +2,7 @@ import type { BrowserDocument } from '../../src/contracts.ts';
 
 // Executed in the isolated world of the top frame. Return visible policy text
 // only; never serialize the document, form values, cookies or page state.
-function visiblePolicy(origin: string, expectedUrl?: string) {
+export function visiblePolicy(origin: string, expectedUrl?: string) {
   if (location.origin !== origin || (expectedUrl && location.href !== expectedUrl) || document.readyState === 'loading') return;
   const legal = /privacy (?:policy|notice|statement)|terms (?:of|and)|user agreement|隐私政策|隐私声明|用户协议|服务条款/i;
   let headings = [...document.querySelectorAll<HTMLElement>('h1,[role=heading][aria-level="1"]')]
@@ -18,13 +18,29 @@ function visiblePolicy(origin: string, expectedUrl?: string) {
     });
     standalone = true;
   }
+  // Short community charters can use plain blocks for both headings and paragraphs.
+  let charterRoot: HTMLElement | null = null;
+  if (!headings.length && /(?:社区公约|社群公约|社区准则|community guidelines)$/iu.test(document.title.trim())) {
+    const titles = [...document.querySelectorAll<HTMLElement>('h1,h2,div,span')].filter(el =>
+      !el.childElementCount && el.checkVisibility() && !el.closest('form,nav,header,footer,aside') &&
+      /^(?:社区公约|社群公约|社区准则|community guidelines)$/iu.test(el.innerText.trim()));
+    if (titles.length === 1) {
+      const title = titles[0];
+      for (let el = title.parentElement; el && el !== document.body; el = el.parentElement) {
+        if (!el.innerText.trimStart().startsWith(title.innerText.trim()) || el.querySelector('form,input,textarea,[contenteditable=true]')) break;
+        const paragraphs = [...el.querySelectorAll<HTMLElement>('div,p')].filter(node =>
+          !node.childElementCount && node.checkVisibility() && node.innerText.trim().length >= 28 && /[。.!?！？]/u.test(node.innerText));
+        if (paragraphs.length >= 3) { charterRoot = el; headings = titles; break; }
+      }
+    }
+  }
   if (headings.length > 1) {
     const pageTitle = document.title.split(/\s+[|•–—]\s+/)[0].trim().toLowerCase();
     headings = headings.filter(h => h.innerText.trim().toLowerCase() === pageTitle);
   }
   if (headings.length !== 1) return;
   const heading = headings[0];
-  let root = standalone ? null : heading.closest<HTMLElement>('main,article,[role=main]');
+  let root = charterRoot ?? (standalone ? null : heading.closest<HTMLElement>('main,article,[role=main]'));
   if (!root) {
     root = heading.parentElement;
     while (root && root !== document.body && !(root.innerText.length >= 500 &&

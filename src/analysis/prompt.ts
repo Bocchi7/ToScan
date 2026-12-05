@@ -39,6 +39,11 @@ export function collectMaterials(input: AnalysisInput): Material[] {
   return [...materials.values()];
 }
 
+// The user message embeds JSON inside another JSON string on the wire.
+function messageChars(content: string) {
+  return JSON.stringify(content).length - 2;
+}
+
 // Keep the full session snapshot for citations. Only the model's view is shortened.
 function excerpt(material: Material, question: string, budget: number) {
   const paragraphs = material.document.paragraphs;
@@ -52,7 +57,7 @@ function excerpt(material: Material, question: string, budget: number) {
   ranked.sort((a,b) => b.score - a.score || a.i - b.i);
   const chosen = new Set<number>();
   for (const { p, i } of ranked) {
-    const cost = JSON.stringify(p).length + 1;
+    const cost = messageChars(JSON.stringify(p)) + 1;
     if (cost <= budget) { chosen.add(i); budget -= cost; }
   }
   return { ...material, document: { ...material.document, paragraphs: paragraphs.filter((_,i) => chosen.has(i)) } };
@@ -69,11 +74,11 @@ export function buildPrompt(input: AnalysisInput, maxInputChars: number): { syst
   let user = JSON.stringify(payload);
   const reserved = 5000; // message framing, tool schema and format repair
   const promptBudget = maxInputChars > reserved ? maxInputChars - reserved : maxInputChars;
-  if (materials.length && system.length + user.length > promptBudget) {
+  if (materials.length && messageChars(system) + messageChars(user) > promptBudget) {
     const base = materials.map(m => ({ ...m, document: { ...m.document, paragraphs: [] } }));
     const excerptNotice = '长协议仅提供选取的原段落。未出现的内容不能据此判断协议没有规定。';
-    const remaining = promptBudget - system.length -
-      JSON.stringify({ ...payload, materials: base, excerptNotice }).length;
+    const remaining = promptBudget - messageChars(system) -
+      messageChars(JSON.stringify({ ...payload, materials: base, excerptNotice }));
     if (remaining < 1) throw new AnalysisError('INPUT_TOO_LONG', '没有可用的协议段落预算。');
     const view = materials.map(m => excerpt(m, input.question, Math.floor(remaining / materials.length)));
     if (view.some(m => !m.document.paragraphs.length)) throw new AnalysisError('INPUT_TOO_LONG', '协议段落超出模型输入限制。');

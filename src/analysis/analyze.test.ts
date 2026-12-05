@@ -38,6 +38,20 @@ test('two server-read policies share the prompt budget and keep both complete sn
   assert.deepEqual(materials.map(m => m.document.paragraphs.length), [100, 100]);
 });
 
+test('many short clauses fit after encoding the model request', async () => {
+  const fixture = loadFixture('complete');
+  const material = fixture.input.seedResults.find(result => result.ok);
+  assert.ok(material?.ok);
+  material.material.document.paragraphs = Array.from({ length: 1300 }, (_, i) => ({
+    id: 'p' + i, section: null, text: 'A short "quoted" clause.',
+  }));
+  let calls = 0;
+  const analyze = createAnalyze({ generate: async () => { calls++; return answer(fixture.mockOutput); } });
+  await analyze(fixture.input, tools());
+  assert.equal(calls, 1);
+  assert.equal(material.material.document.paragraphs.length, 1300);
+});
+
 function answer(content: string): ModelResult {
   return { type: 'answer', message: { role: 'assistant', content } };
 }

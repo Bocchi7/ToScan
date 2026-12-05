@@ -19,7 +19,7 @@
     "maxNewUrlsPerTurn": 5,
     "fetchTimeoutMs": 10000,
     "maxResponseBytes": 2097152,
-    "maxRenderAttempts": 1,
+    "maxRenderAttempts": 3,
     "renderTimeoutMs": 15000,
     "analysisTimeoutMs": 90000,
     "sessionIdleTimeoutMs": 3600000

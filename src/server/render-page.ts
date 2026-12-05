@@ -82,6 +82,7 @@ export async function renderPage(initial: WebResource, parent: AbortSignal, read
       }
     });
     await page.goto(initial.url, { waitUntil: 'domcontentloaded', timeout: limits.renderTimeoutMs });
+    let frameRead = false;
     while (!signal.aborted) {
       const html = await page.evaluate(max => {
         const content = document.documentElement.outerHTML;
@@ -90,6 +91,19 @@ export async function renderPage(initial: WebResource, parent: AbortSignal, read
       if (html === null || Buffer.byteLength(html) > limits.maxResponseBytes) throw new ReadError('TEXT_UNAVAILABLE');
       const result = extractPage(html, initial.url);
       if (hasBody(result) && !result.hasDeferredText) return result;
+      // A shell may insert its only document frame after it runs. Keep frame
+      // navigation disabled and read the same-origin HTML as inert text.
+      if (!frameRead && !hasBody(result) && result.documentFrame && remaining > 0 && ++requests <= 64) {
+        frameRead = true;
+        const frame = await read(result.documentFrame, network, remaining, initialUrl.origin);
+        remaining -= frame.body.length;
+        if (remaining >= 0 && new URL(frame.url).origin === initialUrl.origin &&
+            /^text\/html(?:\s*;|$)/i.test(frame.contentType)) {
+          const charset = frame.contentType.match(/charset=["']?([\w-]+)/i)?.[1];
+          const document = extractPage(new TextDecoder(charset).decode(frame.body), frame.url);
+          if (hasBody(document) && !document.hasDeferredText) return document;
+        }
+      }
       await delay(150, undefined, { signal });
     }
     throw new ReadError('TEXT_UNAVAILABLE');
