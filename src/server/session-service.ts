@@ -6,7 +6,7 @@ import type { BrowserDocument, BrowserReadOptions, ErrorResponse } from '../cont
 import { maxBrowserTextBytes } from '../contracts.ts';
 import { parseWebUrl } from '../link-import.ts';
 import type { AnalysisService, ServiceResult } from './analysis-service.ts';
-import { analyzeTurn, BrowserReadNeeded, type Conversation } from './analysis-turn.ts';
+import { analyzeTurn, BrowserReadNeeded, type Conversation, type SeedReads } from './analysis-turn.ts';
 import type { PageReader } from './page-reader.ts';
 
 type Limits = typeof config.limits;
@@ -52,14 +52,22 @@ function validate(body: unknown, first: boolean, limits: Limits) {
     browserDocuments.push({ url: doc.url, finalUrl: doc.finalUrl, title: doc.title, text: doc.text,
       ...(doc.authorizedRedirect === true && { authorizedRedirect: true }) });
   }
-  return { question, urls: [...urls], browserReadUrls: wanted, browserDocuments };
+  const resumeToken = typeof fields.resumeToken === 'string' && !wanted.length ? fields.resumeToken : undefined;
+  return { question, urls: [...urls], browserReadUrls: wanted, browserDocuments, resumeToken };
 }
 
 export function createService(analyze: Analyze, read: PageReader, limits = config.limits): AnalysisService & { close(): void } {
   const sessions = new Map<string, Session>();
   const active = new Set<AbortController>();
+  const retries = new Map<string, {sid?: string; recordId?: string; revision: number; question: string;
+    reads: SeedReads; timer: NodeJS.Timeout}>();
+  function discard(token: string) {
+    clearTimeout(retries.get(token)?.timer);
+    retries.delete(token);
+  }
   const abortRecord = (record: Conversation) => record.pending?.abort(new Error('Record removed'));
   function expire(id: string, session: Session) {
+    for (const [token, entry] of retries) if (entry.sid === id) discard(token);
     clearTimeout(session.timer);
     session.records.forEach(abortRecord);
     session.records.clear();
@@ -83,7 +91,7 @@ export function createService(analyze: Analyze, read: PageReader, limits = confi
     if (record) touch(sid!, session!);
     return record;
   }
-  async function run(record: Conversation, request: BrowserReadOptions & { question: string; urls: string[] }) {
+  async function run(record: Conversation, request: BrowserReadOptions & { question: string; urls: string[] }, sid?: string, recordId?: string) {
     if (record.pending) return fail('ANALYSIS_BUSY');
     const controller = new AbortController();
     record.pending = controller;
@@ -96,7 +104,15 @@ export function createService(analyze: Analyze, read: PageReader, limits = confi
       signal.addEventListener('abort', onAbort, { once: true });
     });
     try {
-      const result = await Promise.race([aborted, analyzeTurn(record, request.question, request.urls, signal, analyze, read, limits, request)]);
+      let resumed: SeedReads | undefined;
+      const token = request.resumeToken;
+      const entry = token && retries.get(token);
+      if (token && entry && entry.sid === sid && entry.recordId === recordId &&
+          entry.revision === record.history.length && entry.question === request.question) {
+        resumed = entry.reads;
+        discard(token);
+      }
+      const result = await Promise.race([aborted, analyzeTurn(record, request.question, request.urls, signal, analyze, read, limits, request, resumed)]);
       signal.throwIfAborted();
       record.materials = result.materials;
       record.byUrl = result.byUrl;
@@ -104,9 +120,18 @@ export function createService(analyze: Analyze, read: PageReader, limits = confi
       return ok(result.answer);
     } catch (error) {
       if (signal.aborted) return fail(signal.reason?.name === 'TimeoutError' ? 'ANALYSIS_TIMEOUT' : 'NOT_FOUND');
-      if (error instanceof BrowserReadNeeded) return { ok: false as const, code: 'BROWSER_READ_NEEDED' as const, urls: error.urls,
-        ...(Object.keys(error.targets).length && { targets: error.targets }),
-        ...(Object.keys(error.proposals).length && { proposals: error.proposals }) };
+      if (error instanceof BrowserReadNeeded) {
+        // Hold only short-lived continuation state. Older clients and evicted
+        // continuations still use the ordinary validated reader.
+        const oldest = retries.keys().next();
+        if (retries.size >= 16 && !oldest.done) discard(oldest.value);
+        const resumeToken = randomUUID();
+        const timer = setTimeout(() => discard(resumeToken), 240_000).unref();
+        retries.set(resumeToken, {sid, recordId, revision: record.history.length, question: request.question, reads: error.seedReads, timer});
+        return { ok: false as const, code: 'BROWSER_READ_NEEDED' as const, urls: error.urls, resumeToken,
+          ...(Object.keys(error.targets).length && { targets: error.targets }),
+          ...(Object.keys(error.proposals).length && { proposals: error.proposals }) };
+      }
       if (error instanceof AnalysisError && error.code === 'MODEL_TIMEOUT') return fail('ANALYSIS_TIMEOUT');
       if (error instanceof AnalysisError && error.code === 'INPUT_TOO_LONG') return fail('INVALID_INPUT');
       return fail('ANALYSIS_FAILED');
@@ -123,7 +148,7 @@ export function createService(analyze: Analyze, read: PageReader, limits = confi
       const request = validate(body, true, limits);
       if (!request) return fail('INVALID_INPUT');
       const record: Conversation = { id: randomUUID(), history: [], materials: new Map(), byUrl: new Map() };
-      const result = await run(record, request);
+      const result = await run(record, request, sid);
       if (!result.ok) return result;
       const existing = find(sid);
       const id = existing ? sid! : randomUUID();
@@ -137,7 +162,7 @@ export function createService(analyze: Analyze, read: PageReader, limits = confi
       const record = owned(id, sid);
       if (!record) return fail('NOT_FOUND');
       const request = validate(body, false, limits);
-      return request ? run(record, request) : fail('INVALID_INPUT');
+      return request ? run(record, request, sid, id) : fail('INVALID_INPUT');
     },
     async getDocument(id, doc, sid) {
       const value = owned(id, sid)?.materials.get(doc)?.document;
@@ -147,12 +172,14 @@ export function createService(analyze: Analyze, read: PageReader, limits = confi
       const record = owned(id, sid);
       if (!record) return fail('NOT_FOUND');
       abortRecord(record);
+      for (const [token, entry] of retries) if (entry.recordId === id && entry.sid === sid) discard(token);
       const session = sessions.get(sid!)!;
       session.records.delete(id);
       if (!session.records.size) expire(sid!, session);
       return ok(undefined);
     },
     close() {
+      for (const token of retries.keys()) discard(token);
       for (const controller of active) controller.abort(new Error('Service closed'));
       for (const [id, session] of sessions) expire(id, session);
     },

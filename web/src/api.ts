@@ -13,12 +13,14 @@ export class RequestError extends Error {
   readonly urls: string[];
   readonly targets: Record<string,string>;
   readonly proposals: Record<string,string>;
-  constructor(code: string, urls: string[] = [], targets: Record<string,string> = {}, proposals: Record<string,string> = {}) {
+  readonly resumeToken?: string;
+  constructor(code: string, urls: string[] = [], targets: Record<string,string> = {}, proposals: Record<string,string> = {}, resumeToken?: string) {
     super(code);
     this.code = code;
     this.urls = urls;
     this.targets = targets;
     this.proposals = proposals;
+    this.resumeToken = resumeToken;
   }
 }
 
@@ -67,7 +69,7 @@ export function createHttpApi(origin = '', reader?: DocumentReader): AnalysisApi
     const response = await fetch(origin + url, { credentials: origin ? 'include' : 'same-origin', ...options });
     if (!response.ok) {
       const body = await response.json().catch(() => null);
-      throw new RequestError(typeof body?.error?.code === 'string' ? body.error.code : String(response.status), Array.isArray(body?.error?.urls) ? body.error.urls : [], body?.error?.targets ?? {}, body?.error?.proposals ?? {});
+      throw new RequestError(typeof body?.error?.code === 'string' ? body.error.code : String(response.status), Array.isArray(body?.error?.urls) ? body.error.urls : [], body?.error?.targets ?? {}, body?.error?.proposals ?? {}, body?.error?.resumeToken);
     }
     if (response.status === 204) return undefined as T;
     return response.json();
@@ -112,7 +114,7 @@ export function createHttpApi(origin = '', reader?: DocumentReader): AnalysisApi
         (bytes += new TextEncoder().encode(d.text).length) <= maxBrowserTextBytes);
       const urls = selected.map(original => sources.get(new URL(original).href) ?? original);
       const confirmed = 'urls' in input ? { ...input, urls } : { ...input, additionalUrls: urls };
-      return post<AnswerResponse>(url, { ...confirmed, browserDocuments });
+      return post<AnswerResponse>(url, { ...confirmed, browserDocuments, ...(error.resumeToken && {resumeToken: error.resumeToken}) });
     }
   }
 

@@ -70,7 +70,7 @@ test('panel retries only selected, authorized URLs and preserves the analysis wh
     expect(options?.credentials).toBe('include');
     posts.push(JSON.parse(String(options?.body)));
     return posts.length === 1
-      ? Response.json({ error: { code: 'BROWSER_READ_NEEDED', urls: [url, other] } }, { status: 409 })
+      ? Response.json({ error: { code: 'BROWSER_READ_NEEDED', urls: [url, other], resumeToken: 'turn-token' } }, { status: 409 })
       : Response.json({ analysisId: 'a1' }, { status: 201 });
   };
   try {
@@ -80,7 +80,7 @@ test('panel retries only selected, authorized URLs and preserves the analysis wh
     });
     const input = { urls: [url], question: 'Who can see my profile?', consentToModel: true as const };
     expect((await api.create(input)).analysisId).toBe('a1');
-    expect(posts).toEqual([{ ...input, browserReadUrls: [url] }, { ...input, browserDocuments: [] }]);
+    expect(posts).toEqual([{ ...input, browserReadUrls: [url] }, { ...input, browserDocuments: [], resumeToken: 'turn-token' }]);
     expect(reads).toEqual([url]);
   } finally {
     globalThis.fetch = fetch;

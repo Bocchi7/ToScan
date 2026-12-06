@@ -45,20 +45,26 @@ function verifyAnswer(id: string, draft: DraftAnswer, materials: Map<string, Mat
   return answer;
 }
 
+type PageOutcome = { page: Awaited<ReturnType<PageReader>> } | { error: unknown };
+export type SeedReads = Map<string, PageOutcome>;
+
 export class BrowserReadNeeded extends Error {
   readonly urls: string[];
   readonly targets: Record<string,string>;
   readonly proposals: Record<string,string>;
-  constructor(urls: string[], targets: Record<string,string>, proposals: Record<string,string>) {
+  readonly seedReads: SeedReads;
+  constructor(urls: string[], targets: Record<string,string>, proposals: Record<string,string>, seedReads: SeedReads) {
     super('Browser read requested');
     this.urls = urls;
     this.targets = targets;
     this.proposals = proposals;
+    this.seedReads = seedReads;
   }
 }
 
 export async function analyzeTurn(record: Conversation, question: string, urls: string[],
-  signal: AbortSignal, analyze: Analyze, read: PageReader, limits: typeof config.limits, browser: BrowserReadOptions = {}) {
+  signal: AbortSignal, analyze: Analyze, read: PageReader, limits: typeof config.limits, browser: BrowserReadOptions = {},
+  resumed?: SeedReads) {
   const requested: string[] = [];
   const targets: Record<string,string> = {};
   const proposals: Record<string,string> = {};
@@ -70,6 +76,15 @@ export async function analyzeTurn(record: Conversation, question: string, urls: 
   let newUrls = 0;
   let rounds = 0;
   let renderAttempts = 0;
+  const seedReads: SeedReads = new Map();
+  async function readUrl(url: string): Promise<PageOutcome> {
+    try {
+      const browserAvailable = urls.includes(url) && (browser.browserReadUrls?.includes(url) ||
+        browser.browserDocuments?.some(doc => doc.url === url));
+      const page = await read(url, signal, () => renderAttempts++ < limits.maxRenderAttempts, browserAvailable);
+      return { page };
+    } catch (error) { return { error }; }
+  }
   function register(material: Material) {
     for (const entry of material.candidates) candidates.set(entry.id, entry.url);
   }
@@ -90,9 +105,9 @@ export async function analyzeTurn(record: Conversation, question: string, urls: 
       let page;
       let fromBrowser = false;
       try {
-        const browserAvailable = urls.includes(url) && (browser.browserReadUrls?.includes(url) ||
-          browser.browserDocuments?.some(doc => doc.url === url));
-        page = await read(url, signal, () => renderAttempts++ < limits.maxRenderAttempts, browserAvailable);
+        const outcome = seedReads.get(url) ?? await readUrl(url);
+        if ('error' in outcome) throw outcome.error;
+        page = outcome.page;
       } catch (error) {
         signal.throwIfAborted();
         if (!urls.includes(url) || !(error instanceof ReadError) || error.browserSource !== url ||
@@ -134,11 +149,17 @@ export async function analyzeTurn(record: Conversation, question: string, urls: 
     return result;
   }
   const seedResults: ReadResult[] = [];
+  // Fetch the bounded set of selected URLs concurrently. Register documents
+  // below in submission order so citation IDs do not depend on network timing.
+  const fresh = urls.filter(url => !byUrl.has(url)).slice(0, limits.maxNewUrlsPerTurn);
+  await Promise.all(fresh.map(async url => {
+    seedReads.set(url, resumed?.get(url) ?? await readUrl(url));
+  }));
   for (const url of urls) {
     const result = await load(url);
     if (result) seedResults.push(result);
   }
-  if (requested.length) throw new BrowserReadNeeded(requested, targets, proposals);
+  if (requested.length) throw new BrowserReadNeeded(requested, targets, proposals, seedReads);
   const input = { question, history: record.history, knownMaterials: [...record.materials.values()], seedResults };
   const draft = materials.size ? await analyze(input, {
     signal,

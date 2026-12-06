@@ -13,6 +13,7 @@ export interface BrowserDocument {
 export type BrowserReadResult = BrowserDocument | { url: string; title: string; pdfUrl: string };
 
 export interface BrowserReadOptions {
+  resumeToken?: string;
   // Only URLs explicitly selected in the importing extension are eligible.
   browserReadUrls?: string[];
   browserDocuments?: BrowserDocument[];
