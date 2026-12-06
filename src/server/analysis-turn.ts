@@ -76,12 +76,16 @@ export async function analyzeTurn(record: Conversation, question: string, urls: 
   let newUrls = 0;
   let rounds = 0;
   let renderAttempts = 0;
+  let relatedRenderAttempts = 0;
   const seedReads: SeedReads = new Map();
   async function readUrl(url: string): Promise<PageOutcome> {
     try {
       const browserAvailable = urls.includes(url) && (browser.browserReadUrls?.includes(url) ||
         browser.browserDocuments?.some(doc => doc.url === url));
-      const page = await read(url, signal, () => renderAttempts++ < limits.maxRenderAttempts, browserAvailable);
+      const claimRender = urls.includes(url)
+        ? () => renderAttempts++ < limits.maxRenderAttempts
+        : () => relatedRenderAttempts++ < Math.min(limits.maxRenderAttempts, limits.maxLookupRounds);
+      const page = await read(url, signal, claimRender, browserAvailable);
       return { page };
     } catch (error) { return { error }; }
   }
@@ -122,7 +126,7 @@ export async function analyzeTurn(record: Conversation, question: string, urls: 
         if (!capture || (error.browserTarget ? capture.finalUrl !== error.browserTarget || (error.browserTarget !== url && !capture.authorizedRedirect) :
           new URL(capture.finalUrl).origin !== new URL(url).origin)) throw error;
         const lines = capture.text.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
-        page = { url: capture.finalUrl, title: capture.title, links: [],
+        page = { url: capture.finalUrl, title: capture.title, links: capture.links ?? [],
           paragraphs: lines.map((text, i) => ({ id: 'p' + (i + 1), section: null, text })) };
         fromBrowser = true;
       }
@@ -155,6 +159,17 @@ export async function analyzeTurn(record: Conversation, question: string, urls: 
   await Promise.all(fresh.map(async url => {
     seedReads.set(url, resumed?.get(url) ?? await readUrl(url));
   }));
+  // Retry isolated transport failures after the other selected pages finish.
+  // A continuation already has its outcomes, including any authorized browser fallback.
+  if (!resumed && fresh.length > 1 && [...seedReads.values()].some(result => 'page' in result)) {
+    for (const url of fresh) {
+      const outcome = seedReads.get(url);
+      if (outcome && 'error' in outcome && outcome.error instanceof ReadError &&
+          outcome.error.code === 'FETCH_FAILED' && !outcome.error.browserSource && !signal.aborted) {
+        seedReads.set(url, await readUrl(url));
+      }
+    }
+  }
   for (const url of urls) {
     const result = await load(url);
     if (result) seedResults.push(result);

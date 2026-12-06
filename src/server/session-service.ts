@@ -39,7 +39,6 @@ function validate(body: unknown, first: boolean, limits: Limits) {
   if (!Array.isArray(wanted) || !Array.isArray(docs) || wanted.length > urls.size || docs.length > urls.size ||
       (wanted.length && docs.length) || wanted.some(u => !urls.has(u))) return;
   const browserDocuments: BrowserDocument[] = [];
-  let bytes = 0;
   for (const doc of docs) {
     if (!doc || !urls.has(doc.url) || browserDocuments.some(d => d.url === doc.url) ||
         typeof doc.finalUrl !== 'string' || doc.finalUrl.length > limits.maxUrlLength ||
@@ -47,9 +46,20 @@ function validate(body: unknown, first: boolean, limits: Limits) {
           !(doc.authorizedRedirect === true && doc.finalUrl.startsWith('https://')))) || !doc.finalUrl.startsWith('https://') ||
         typeof doc.title !== 'string' || !doc.title.trim() || doc.title.length > 300 ||
         typeof doc.text !== 'string' || doc.text.trim().length < 200) return;
-    bytes += Buffer.byteLength(doc.text);
-    if (bytes > maxBrowserTextBytes) return;
-    browserDocuments.push({ url: doc.url, finalUrl: doc.finalUrl, title: doc.title, text: doc.text,
+    const links: NonNullable<BrowserDocument['links']> = [];
+    if (doc.links !== undefined) {
+      if (!Array.isArray(doc.links) || doc.links.length > 150) return;
+      for (const link of doc.links) {
+        if (!link || typeof link.url !== 'string' || link.url.length > limits.maxUrlLength ||
+            typeof link.label !== 'string' || !link.label.trim() || link.label.length > 300 ||
+            !doc.text.includes(link.label)) return;
+        const target = parseWebUrl(link.url);
+        if (!target || target.protocol !== 'https:') return;
+        links.push({ url: target.href, label: link.label });
+      }
+    }
+    if (Buffer.byteLength(doc.text) > maxBrowserTextBytes) return;
+    browserDocuments.push({ url: doc.url, finalUrl: doc.finalUrl, title: doc.title, text: doc.text, links,
       ...(doc.authorizedRedirect === true && { authorizedRedirect: true }) });
   }
   const resumeToken = typeof fields.resumeToken === 'string' && !wanted.length ? fields.resumeToken : undefined;

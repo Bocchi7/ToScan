@@ -471,7 +471,22 @@ export async function captureSelected(url: string, expectedUrl?: string): Promis
         if (!scrolled?.result || scrolled.result.kind === 'incomplete') return;
         const text = scrolled.result.kind === 'full' ? scrolled.result.text : now.text;
         if (new TextEncoder().encode(text).length > maxBrowserTextBytes) return;
-        return { url, title: now.title, text, finalUrl: now.finalUrl,
+        const [anchors] = await chrome.scripting.executeScript({ target: { tabId },
+          func: (locationAtRead: string, capturedText: string) => {
+            if (location.href !== locationAtRead) return [];
+            const links = new Map<string, string>();
+            for (const anchor of document.querySelectorAll<HTMLAnchorElement>('a[href]')) {
+              const label = anchor.innerText.trim();
+              const target = URL.parse(anchor.href);
+              if (!target || target.protocol !== 'https:' || target.username || target.password ||
+                  target.href.length > 2048 || target.href === location.href || !anchor.getClientRects().length ||
+                  !label || label.length > 300 || !capturedText.includes(label) || !anchor.checkVisibility()) continue;
+              links.set(target.href, label);
+              if (links.size >= 150) break;
+            }
+            return Array.from(links, ([url, label]) => ({ url, label }));
+          }, args: [now.finalUrl, text] }).catch(() => []);
+        return { url, title: now.title, text, finalUrl: now.finalUrl, links: anchors?.result,
           ...((authorized || start.href !== url || (target?.origin === origin && target.href === now.finalUrl && target.href !== url)) &&
             { authorizedRedirect: true as const }) };
       }

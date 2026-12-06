@@ -6,6 +6,7 @@ export interface BrowserDocument {
   authorizedRedirect?: true;
   title: string;
   text: string;
+  links?: { url: string; label: string }[];
 }
 
 // An embedded original is a proposed public source. Its contents are fetched

@@ -3,10 +3,89 @@ import test from 'node:test';
 import { createService } from './session-service.ts';
 import { ReadError } from './public-web.ts';
 import type { Analyze } from '../analysis/contracts.ts';
+import { createHttpApi } from '../../web/src/api.ts';
+import { buildApp } from './app.ts';
 
 const url = 'https://example.org/terms';
 const body = { urls: [url], question: 'Who owns my data?', consentToModel: true as const };
 const capture = { url, finalUrl: url, title: 'Terms of Service', text: 'Your data remains yours. '.repeat(12) };
+
+test('three individually valid browser captures arrive intact in one HTTP submission', async t => {
+  const urls = [url, url + '/privacy', url + '/sharing'];
+  const documents = urls.map((address, i) => ({
+    ...capture, url: address, finalUrl: address, text: ('Privacy section ' + i + '. ').repeat(22000),
+  }));
+  const received: string[] = [];
+  const service = createService(async input => {
+    for (const seed of input.seedResults) {
+      if (seed.ok) received.push(seed.material.document.paragraphs[0].text);
+    }
+    return { findings: [], gaps: [] };
+  }, async address => { throw new ReadError('TEXT_UNAVAILABLE', address, address); });
+  const app = buildApp({ analysisService: service });
+  t.after(async () => { await app.close(); service.close(); });
+  const address = await app.listen({ port: 0, host: '127.0.0.1' });
+  const attempts = new Map<string, number>();
+  let activeReads = 0;
+  let maxActiveReads = 0;
+  const api = createHttpApi(address, { authorize: async selected => selected, read: async selected => {
+    maxActiveReads = Math.max(maxActiveReads, ++activeReads);
+    await new Promise(resolve => setImmediate(resolve));
+    activeReads--;
+    const count = (attempts.get(selected) ?? 0) + 1;
+    attempts.set(selected, count);
+    if (selected === urls[1] && count === 1) return null;
+    return documents.find(doc => doc.url === selected) ?? null;
+  } });
+  const result = await api.create({ ...body, urls });
+  assert.deepEqual(result.gaps, []);
+  assert.deepEqual(received, documents.map(doc => doc.text.trim()));
+  assert.deepEqual(urls.map(url => attempts.get(url)), [1, 2, 1]);
+  assert.equal(maxActiveReads, 1);
+});
+
+test('a mixed batch retries only a transport failure and preserves the blocked result', async t => {
+  const urls = [url, url + '/privacy', url + '/blocked'];
+  const reads: string[] = [];
+  const service = createService(async () => ({ findings: [], gaps: [] }), async address => {
+    reads.push(address);
+    if (address === urls[2]) throw new ReadError('BLOCKED_URL');
+    if (address === urls[1] && reads.filter(u => u === address).length === 1) throw new ReadError('FETCH_FAILED');
+    return { url: address, title: 'Policy', links: [], paragraphs: [{ id: 'p1', section: null, text: 'Terms' }] };
+  });
+  t.after(() => service.close());
+  const result = await service.create({ ...body, urls });
+  assert.ok(result.ok);
+  assert.deepEqual(result.value.answer.gaps, [{ code: 'BLOCKED_URL', url: urls[2] }]);
+  assert.deepEqual(reads, [...urls, urls[1]]);
+});
+
+test('related links in browser evidence use the server reader after dynamic seeds', async t => {
+  const related = 'https://example.org/data-sharing';
+  const label = 'Data sharing list';
+  const urls = [url, url + '/two', url + '/three'];
+  const service = createService(async (input, tools) => {
+    const seed = input.seedResults[0];
+    assert.ok(seed.ok);
+    const [read] = await tools.readRelated([seed.material.candidates[0].id]);
+    assert.ok('result' in read && read.result.ok);
+    assert.equal(read.result.material.document.url, related);
+    return { findings: [], gaps: [] };
+  }, async (address, _signal, claim, browserAvailable) => {
+    assert.ok(claim?.());
+    if (urls.includes(address)) throw new ReadError('TEXT_UNAVAILABLE', address, address);
+    assert.ok(!browserAvailable);
+    assert.equal(address, related);
+    return { url: related, title: label, links: [], paragraphs: [{ id: 'p1', section: null, text: label }] };
+  });
+  t.after(() => service.close());
+  const result = await service.create({ ...body, urls, browserDocuments: urls.map(address => ({
+    ...capture, url: address, finalUrl: address, text: capture.text + label,
+    links: address === url ? [{ url: related, label }] : [],
+  })) });
+  assert.ok(result.ok);
+  assert.deepEqual(result.value.answer.gaps, []);
+});
 
 test('parallel seeds preserve submission order and resume once without repeating either read', async t => {
   const direct = 'https://example.net/privacy';

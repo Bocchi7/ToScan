@@ -2,7 +2,7 @@ import config from '../../config/default.json' with { type: 'json' };
 import type { Analyze } from './contracts.ts';
 import { AnalysisError } from './errors.ts';
 import type { ModelClient, ModelMessage, ModelResult } from './model.ts';
-import { buildPrompt, buildRepairFeedback, collectMaterials } from './prompt.ts';
+import { buildPrompt, buildRepairFeedback, collectMaterials, fitEvidence } from './prompt.ts';
 import { createToolExecutor, readRelatedTool } from './tools.ts';
 import { parseDraftAnswer } from './validation.ts';
 
@@ -51,12 +51,11 @@ export function createAnalyze(model: ModelClient, options: AnalyzeOptions = {}):
       const allowTools = !repairing && toolRounds < maxToolRounds;
       // Include protocol framing, tool schemas, reasoning, and all tool results.
       // This remains a character guard, not a model-specific token counter.
-      if (JSON.stringify({ messages, ...(allowTools ? { tools: [readRelatedTool] } : {}) }).length > maxInputChars) {
-        throw new AnalysisError('INPUT_TOO_LONG', '模型请求上下文超过长度限制，未继续调用模型。');
-      }
+      const view = fitEvidence(messages, input.question, maxInputChars, messages =>
+        JSON.stringify({ messages, ...(allowTools ? { tools: [readRelatedTool] } : {}) }).length);
       let result: ModelResult;
       try {
-        result = await withCancellation(tools.signal, () => model.generate({ messages: [...messages], allowTools, signal: tools.signal }));
+        result = await withCancellation(tools.signal, () => model.generate({ messages: [...view], allowTools, signal: tools.signal }));
       } catch (error) {
         tools.signal.throwIfAborted();
         if (error instanceof AnalysisError) throw error;

@@ -2,6 +2,8 @@ import cookie from '@fastify/cookie';
 import Fastify from 'fastify';
 import type { FastifyReply } from 'fastify';
 import type { CreateAnalysisRequest, FollowUpRequest } from '../contracts.ts';
+import { maxBrowserTextBytes } from '../contracts.ts';
+import config from '../../config/default.json' with { type: 'json' };
 import type { AnalysisService, ServiceResult } from './analysis-service.ts';
 
 const sessionCookie = 'toscan_session';
@@ -41,7 +43,9 @@ export function buildApp({ analysisService, secureCookies = false }: AppOptions)
 
   app.get('/api/health', async () => ({ status: 'ok' }));
 
-  app.post<{ Body: CreateAnalysisRequest }>('/api/analyses', async (request, reply) => {
+  // The text limit applies per document. Leave bounded transport space for JSON escaping and link metadata.
+  const bodyLimit = 8 * maxBrowserTextBytes * Math.max(config.limits.maxInitialUrls, config.limits.maxAdditionalUrls);
+  app.post<{ Body: CreateAnalysisRequest }>('/api/analyses', { bodyLimit }, async (request, reply) => {
     const result = await analysisService.create(request.body, request.cookies[sessionCookie]);
     if (!result.ok) return sendResult(reply, result, 201);
 
@@ -59,6 +63,7 @@ export function buildApp({ analysisService, secureCookies = false }: AppOptions)
 
   app.post<{ Params: AnalysisParams; Body: FollowUpRequest }>(
     '/api/analyses/:analysisId/messages',
+      { bodyLimit },
     async (request, reply) => {
       const result = await analysisService.followUp(
         request.params.analysisId, request.body, request.cookies[sessionCookie],

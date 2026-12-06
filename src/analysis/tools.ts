@@ -25,6 +25,7 @@ export const readRelatedTool: ChatCompletionTool = {
 export function createToolExecutor(materials: Material[], tools: AnalysisTools) {
   const documents = new Map<string, Material>();
   const candidates = new Map<string, string>();
+  const labels = new Map<string, string>();
   const cache = new Map<string, RelatedResult>();
   let exhausted = false;
   const remember = (material: Material): Material => {
@@ -33,7 +34,10 @@ export function createToolExecutor(materials: Material[], tools: AnalysisTools) 
     const snapshot = structuredClone(material);
     documents.set(snapshot.document.id, snapshot);
     for (const candidate of snapshot.candidates) {
-      if (!candidates.has(candidate.id)) candidates.set(candidate.id, candidate.url);
+      if (!candidates.has(candidate.id)) {
+        candidates.set(candidate.id, candidate.url);
+        labels.set(candidate.id, candidate.label);
+      }
     }
     return snapshot;
   };
@@ -87,7 +91,10 @@ export function createToolExecutor(materials: Material[], tools: AnalysisTools) 
     return calls.map((call, index) => {
       const item = parsed[index];
       const content = item.error ? { error: item.error } : {
-        results: item.ids!.map(id => cache.get(id) ?? { candidateId: id, code: 'UNKNOWN_CANDIDATE' }),
+        results: item.ids!.map(id => {
+          const result = cache.get(id);
+          return result ? { ...result, linkLabel: labels.get(id) } : { candidateId: id, code: 'UNKNOWN_CANDIDATE' };
+        }),
       };
       return { role: 'tool', tool_call_id: call.id, content: JSON.stringify(content) };
     });

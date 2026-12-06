@@ -89,18 +89,38 @@ export function createHttpApi(origin = '', reader?: DocumentReader): AnalysisApi
       const read = reader?.read ?? browserDocument;
       const requested = browserReadUrls.filter(url => error.urls.includes(url));
       const sources = new Map<string, string>();
+      // Tabs from the same site share cookies and storage during application startup.
+      // Keep their captures independent while allowing other sites to render concurrently.
+      const pendingByOrigin = new Map<string, Promise<BrowserReadResult | null>>();
+      function capture(original: string, target?: string) {
+        const origin = new URL(target ?? original).origin;
+        const previous = pendingByOrigin.get(origin) ?? Promise.resolve(null);
+        const pending = previous.then(() => read(original, target)).catch(() => null);
+        pendingByOrigin.set(origin, pending);
+        return pending;
+      }
       const docs = await Promise.all(requested.map(async original => {
         const proposal = error.proposals[original];
-        if (!proposal) return read(original, error.targets[original]).catch(() => null);
+        if (!proposal) return capture(original, error.targets[original]);
         const target = URL.parse(proposal);
         if (!target || target.protocol !== 'https:' || target.username || target.password || !target.port ||
             target.origin === new URL(original).origin) return null;
         if (!window.confirm(`此协议跳转到以下地址。是否将它作为新的协议来源？\n\n${target.href}\n\n确认后 ToScan 将读取此地址，并将相关段落和问题发送给模型。`)) return null;
         sources.set(original, target.href);
         if (!reader?.confirmDestination || !await reader.confirmDestination(original, target)) return null;
-        const captured = await read(target.href).catch(() => null);
+        const captured = await capture(target.href);
         return captured && 'text' in captured && captured.url === target.href && captured.finalUrl === target.href ? captured : null;
       }));
+      // A background tab can fail to finish rendering while its siblings are loading.
+      // Only retry missing same-origin captures; never repeat a destination permission prompt.
+      if (docs.length > 1 && docs.some(doc => doc && 'text' in doc)) {
+        for (const [i, original] of requested.entries()) {
+          const target = error.targets[original];
+          if (docs[i] || error.proposals[original] ||
+              (target && new URL(target).origin !== new URL(original).origin)) continue;
+          docs[i] = await read(original, target).catch(() => null);
+        }
+      }
       for (const [i, doc] of docs.entries()) {
         if (!doc || !('pdfUrl' in doc) || doc.url !== requested[i]) continue;
         const pdf = URL.parse(doc.pdfUrl);
@@ -109,9 +129,8 @@ export function createHttpApi(origin = '', reader?: DocumentReader): AnalysisApi
         if (window.confirm(`所选页面用一份 PDF 展示《${doc.title}》。是否使用以下原件回答本次问题？\n\n${pdf.href}\n\nToScan 将读取这份文件，并将相关段落和问题发送给模型。`))
           sources.set(doc.url, pdf.href);
       }
-      let bytes = 0;
       const browserDocuments = docs.filter((d): d is BrowserDocument => !!d && 'text' in d &&
-        (bytes += new TextEncoder().encode(d.text).length) <= maxBrowserTextBytes);
+        new TextEncoder().encode(d.text).length <= maxBrowserTextBytes);
       const urls = selected.map(original => sources.get(new URL(original).href) ?? original);
       const confirmed = 'urls' in input ? { ...input, urls } : { ...input, additionalUrls: urls };
       return post<AnswerResponse>(url, { ...confirmed, browserDocuments, ...(error.resumeToken && {resumeToken: error.resumeToken}) });
