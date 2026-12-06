@@ -48,10 +48,12 @@ function verifyAnswer(id: string, draft: DraftAnswer, materials: Map<string, Mat
 export class BrowserReadNeeded extends Error {
   readonly urls: string[];
   readonly targets: Record<string,string>;
-  constructor(urls: string[], targets: Record<string,string>) {
+  readonly proposals: Record<string,string>;
+  constructor(urls: string[], targets: Record<string,string>, proposals: Record<string,string>) {
     super('Browser read requested');
     this.urls = urls;
     this.targets = targets;
+    this.proposals = proposals;
   }
 }
 
@@ -59,6 +61,7 @@ export async function analyzeTurn(record: Conversation, question: string, urls: 
   signal: AbortSignal, analyze: Analyze, read: PageReader, limits: typeof config.limits, browser: BrowserReadOptions = {}) {
   const requested: string[] = [];
   const targets: Record<string,string> = {};
+  const proposals: Record<string,string> = {};
   const materials = new Map(record.materials);
   const byUrl = new Map(record.byUrl);
   const candidates = new Map<string, string>();
@@ -95,6 +98,10 @@ export async function analyzeTurn(record: Conversation, question: string, urls: 
         if (!urls.includes(url) || !(error instanceof ReadError) || error.browserSource !== url ||
             (!url.startsWith('https://') && !error.browserTarget?.startsWith('https://'))) throw error;
         if (browser.browserReadUrls?.includes(url)) requested.push(url);
+        if (error.proposedSource) {
+          proposals[url] = error.proposedSource;
+          throw error;
+        }
         const capture = browser.browserDocuments?.find(d => d.url === url);
         if (error.browserTarget) targets[url] = error.browserTarget;
         if (!capture || (error.browserTarget ? capture.finalUrl !== error.browserTarget || (error.browserTarget !== url && !capture.authorizedRedirect) :
@@ -131,7 +138,7 @@ export async function analyzeTurn(record: Conversation, question: string, urls: 
     const result = await load(url);
     if (result) seedResults.push(result);
   }
-  if (requested.length) throw new BrowserReadNeeded(requested, targets);
+  if (requested.length) throw new BrowserReadNeeded(requested, targets, proposals);
   const input = { question, history: record.history, knownMaterials: [...record.materials.values()], seedResults };
   const draft = materials.size ? await analyze(input, {
     signal,

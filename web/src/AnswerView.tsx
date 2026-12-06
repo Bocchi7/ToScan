@@ -11,6 +11,10 @@ const sections: Array<[Section, string]> = [
 const gapText = {
   BLOCKED_URL: '这个地址无法读取',
   LOGIN_REQUIRED: '读取该协议需要登录',
+  ACCESS_DENIED: '网站拒绝读取此链接',
+  DOCUMENT_NOT_FOUND: '网站已返回 404 或 410，原链接没有可读取的页面',
+  POLICY_REDIRECTED: '协议链接跳转到了网站首页，未能确认对应条款',
+  POLICY_INDEX: '这是协议目录。请打开它，选择适用的地区和语言，再提交具体协议链接。',
   FETCH_FAILED: '未能读取该协议',
   TEXT_UNAVAILABLE: '未找到可用的协议正文',
   MISSING_CLAUSE: '缺少相关条款',

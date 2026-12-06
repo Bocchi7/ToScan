@@ -18,6 +18,7 @@
     "maxLookupRounds": 2,
     "maxNewUrlsPerTurn": 5,
     "fetchTimeoutMs": 10000,
+    "documentFetchTimeoutMs": 30000,
     "maxResponseBytes": 2097152,
     "maxRenderAttempts": 3,
     "renderTimeoutMs": 15000,

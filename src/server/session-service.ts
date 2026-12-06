@@ -3,6 +3,7 @@ import config from '../../config/default.json' with { type: 'json' };
 import type { Analyze } from '../analysis/contracts.ts';
 import { AnalysisError } from '../analysis/errors.ts';
 import type { BrowserDocument, BrowserReadOptions, ErrorResponse } from '../contracts.ts';
+import { maxBrowserTextBytes } from '../contracts.ts';
 import { parseWebUrl } from '../link-import.ts';
 import type { AnalysisService, ServiceResult } from './analysis-service.ts';
 import { analyzeTurn, BrowserReadNeeded, type Conversation } from './analysis-turn.ts';
@@ -47,7 +48,7 @@ function validate(body: unknown, first: boolean, limits: Limits) {
         typeof doc.title !== 'string' || !doc.title.trim() || doc.title.length > 300 ||
         typeof doc.text !== 'string' || doc.text.trim().length < 200) return;
     bytes += Buffer.byteLength(doc.text);
-    if (bytes > 512_000) return;
+    if (bytes > maxBrowserTextBytes) return;
     browserDocuments.push({ url: doc.url, finalUrl: doc.finalUrl, title: doc.title, text: doc.text,
       ...(doc.authorizedRedirect === true && { authorizedRedirect: true }) });
   }
@@ -104,7 +105,8 @@ export function createService(analyze: Analyze, read: PageReader, limits = confi
     } catch (error) {
       if (signal.aborted) return fail(signal.reason?.name === 'TimeoutError' ? 'ANALYSIS_TIMEOUT' : 'NOT_FOUND');
       if (error instanceof BrowserReadNeeded) return { ok: false as const, code: 'BROWSER_READ_NEEDED' as const, urls: error.urls,
-        ...(Object.keys(error.targets).length && { targets: error.targets }) };
+        ...(Object.keys(error.targets).length && { targets: error.targets }),
+        ...(Object.keys(error.proposals).length && { proposals: error.proposals }) };
       if (error instanceof AnalysisError && error.code === 'MODEL_TIMEOUT') return fail('ANALYSIS_TIMEOUT');
       if (error instanceof AnalysisError && error.code === 'INPUT_TOO_LONG') return fail('INVALID_INPUT');
       return fail('ANALYSIS_FAILED');

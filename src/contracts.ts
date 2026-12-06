@@ -1,3 +1,5 @@
+export const maxBrowserTextBytes = 512_000;
+
 export interface BrowserDocument {
   url: string;
   finalUrl: string;
@@ -5,6 +7,10 @@ export interface BrowserDocument {
   title: string;
   text: string;
 }
+
+// An embedded original is a proposed public source. Its contents are fetched
+// by the server only after the reader confirms that source in the workbench.
+export type BrowserReadResult = BrowserDocument | { url: string; title: string; pdfUrl: string };
 
 export interface BrowserReadOptions {
   // Only URLs explicitly selected in the importing extension are eligible.
@@ -68,7 +74,7 @@ export interface Finding {
 }
 
 export type ReadFailureCode =
-  | 'BLOCKED_URL' | 'LOGIN_REQUIRED' | 'FETCH_FAILED' | 'TEXT_UNAVAILABLE';
+  | 'BLOCKED_URL' | 'LOGIN_REQUIRED' | 'ACCESS_DENIED' | 'DOCUMENT_NOT_FOUND' | 'POLICY_REDIRECTED' | 'POLICY_INDEX' | 'FETCH_FAILED' | 'TEXT_UNAVAILABLE';
 
 export type Gap =
   | { code: ReadFailureCode; url: string }

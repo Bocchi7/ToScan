@@ -19,11 +19,15 @@ export interface ExtractedPage {
   paragraphs: Paragraph[];
   links: Array<{ url: string; label: string }>;
   documentFrame?: string;
+  indexedFrames?: {url: string; title: string}[];
   replacement?: string;
   movedOffOrigin?: true;
   publishedDestination?: string;
+  publishedPageId?: string;
   htmlAlternate?: string;
   hasDeferredText?: true;
+  hasLanguageRoutes?: true;
+  rewritesVisibleText?: true;
   awaitingPublishedProse?: true;
   hasUrlSelectedPanels?: true;
 }
@@ -97,6 +101,9 @@ function documentTabs(group: Element) {
 export function extractPage(html: string, url: string, rendered = false): ExtractedPage {
   const tree = parse(html);
   const pageUrl = new URL(url);
+  const directoryHome = pageUrl.pathname === '/' && !pageUrl.search && !pageUrl.hash;
+  const noticeLabels = new Set<string>();
+  const noticeDialogs: Array<{label: string; body: Element}> = [];
   // An unlabelled numeric query has no standard tab-selection semantics.
   const numberedTab = pageUrl.origin + pageUrl.pathname === 'https://pages.ctrip.com/Public/serve%20guideline.htm'
     ? ['?1', '?2', '?3'].indexOf(pageUrl.search) : -1;
@@ -104,29 +111,41 @@ export function extractPage(html: string, url: string, rendered = false): Extrac
   const omitted = new Set<Element>();
   const disclosureIds = new Set<string>();
   const disclosureRegions = new Set<Element>();
+  const disclosureButtons: Element[] = [];
+  const regionLabels = new Map<string, string>();
   const contentRoots: Element[] = [];
   const documentMounts: Element[] = [];
   const richTextWidgets: Element[] = [];
   const entryContents: Element[] = [];
+  const authoredBodies: Element[] = [];
   const proseContainers: Element[] = [];
   const tabPanels = new Set<Element>();
   const alternates: string[] = [];
   let main: Element | undefined;
   let linkedPolicyHeading: Element | undefined;
   let article: Element | undefined;
+  const titleDates: string[] = [];
   const legacyArticles: Element[] = [];
   const frames: string[] = [];
+  const frameElements: Element[] = [];
   const replacements: string[] = [];
+  const pageIds = new Set<string>();
   let title = '';
   const flight: string[] = [];
   const headings = new Map<string,string>();
   const emptyPanels = new Map<string,Element>();
   let hasSerializedParagraphs = false;
+  let rewritesVisibleText = false;
   let policyApp: Element | undefined;
+  const insertedBodyIds = new Set<string>();
   let language = '';
   let localizedText = false;
   let offersChinese = false;
+  let hasLanguageRoutes = false;
   let needsVisibilityCheck = false;
+  const substitutedClasses = new Set<string>();
+  const visibilityClasses = new Set<string>();
+  const toggledClasses = new Set<string>();
   let hasUrlSelectedPanels = false;
   let base = url;
   let baseFound = false;
@@ -134,12 +153,55 @@ export function extractPage(html: string, url: string, rendered = false): Extrac
   visit(tree, node => {
     if (!('tagName' in node)) return;
     const tag = node.tagName;
+    if (directoryHome && tag === 'a' && attribute(node, 'href') === '#') {
+      const label = textOf(node);
+      if (/^(privacy (notice|policy)|terms of (use|service))$/i.test(label)) noticeLabels.add(label);
+    }
+    if (directoryHome && tag === 'div' && attribute(node, 'class')?.split(/\s+/).includes('modal')) {
+      const contents = children(node);
+      const heading = contents.flatMap(children).find(el => el.tagName === 'h1');
+      const bodies = contents.filter(el => attribute(el, 'class')?.split(/\s+/).includes('modal-body'));
+      if (heading && bodies.length === 1 && !bodies[0].childNodes.some(el => 'tagName' in el && el.tagName === 'form')) {
+        noticeDialogs.push({label: textOf(heading), body: bodies[0]});
+      }
+    }
+    if (tag === 'p' && node.parentNode && 'tagName' in node.parentNode) {
+      const date = textOf(node);
+      if (date.length <= 90 && /^(?:last updated|effective date|更新日期|生效日期)\s*[:：]\s*[^\n]*\d{4}/iu.test(date) &&
+          children(node.parentNode).some(el => el.tagName === 'h1' && textOf(el) === title)) {
+        let visible = true;
+        for (let el: Element | undefined = node; el; el = el.parentNode && 'tagName' in el.parentNode ? el.parentNode : undefined) {
+          if (['nav', 'footer', 'aside', 'form', 'template'].includes(el.tagName) || styledHidden(el) ||
+              attribute(el, 'hidden') !== undefined || attribute(el, 'aria-hidden') === 'true') { visible = false; break; }
+        }
+        if (visible) titleDates.push(date);
+      }
+    }
+    if (tag === 'button' && attribute(node, 'aria-expanded') !== undefined && attribute(node, 'aria-controls') && attribute(node, 'id'))
+      disclosureButtons.push(node);
+    if (attribute(node, 'role') === 'region' && attribute(node, 'id') && attribute(node, 'aria-labelledby'))
+      regionLabels.set(attribute(node, 'id')!, attribute(node, 'aria-labelledby')!);
+    // A locale handoff may auto-submit a hidden form before restoring the
+    // same document path on another host. Only offer the possible landing
+    // to the browser, which must observe that exact URL before capture.
+    if (tag === 'body' && /^document\.forms\[0\]\.submit\(\);?$/.test((attribute(node, 'onload') ?? '').trim())) {
+      const [form, ...other] = children(node);
+      if (!other.length && form?.tagName === 'form' && attribute(form, 'method')?.toLowerCase() === 'post' &&
+          children(form).every(el => el.tagName === 'noscript' ||
+            (el.tagName === 'input' && attribute(el, 'type')?.toLowerCase() === 'hidden'))) {
+        const action = parseWebUrl(attribute(form, 'action') ?? '');
+        if (pageUrl.protocol === 'https:' && action?.protocol === 'https:' && action.origin !== pageUrl.origin) {
+          const landing = new URL(pageUrl.href);
+          landing.host = action.host;
+          replacements.push(landing.href);
+        }
+      }
+    }
     if (tag === 'html') language = attribute(node, 'lang') ?? '';
     if (attribute(node, 'data-i18n') && ['p','li','h1','h2'].includes(tag)) localizedText = true;
     if (/^zh\b/i.test(attribute(node, 'data-lang') ?? '')) offersChinese = true;
-    if (!rendered && tag === 'p' && attribute(node, 'class')?.split(/\s+/).includes('visually-hidden')) needsVisibilityCheck = true;
     if (tag === 'div' && /^(?:root|app|__next)$/i.test(attribute(node, 'id') ?? '') &&
-        /(?:privacy|terms|agreement|protocol)/i.test(pageUrl.pathname + ' ' + title)) policyApp ??= node;
+        /(?:privacy|\bterms?\b|agreement|protocol|隐私|协议|服務條款)/i.test(pageUrl.pathname + ' ' + title)) policyApp ??= node;
     if (tag === 'script' && pageUrl.search && !attribute(node, 'src')) {
       const script = node.childNodes.map(child => 'value' in child ? child.value : '').join('');
       if (/\.hide\(\)/.test(script) && /\.show\(\)/.test(script)) {
@@ -163,6 +225,33 @@ export function extractPage(html: string, url: string, rendered = false): Extrac
     }
     if (tag === 'script' && attribute(node, 'src') === undefined) {
       const code = node.childNodes.map(child => 'value' in child ? child.value : '').join('').trim();
+      // A streamed navigation instruction may publish the next document before
+      // the application boots. Treat the payload as data and never execute it.
+      const instruction = /^[\w$.]+\.push\(\s*"requiredRedirectMetadata"\s*,\s*(\{[^{}]*\})\s*\);?$/.exec(code);
+      if (instruction) {
+        try {
+          const metadata = JSON.parse(instruction[1]);
+          if (metadata.requiresRedirect === false && typeof metadata.pageId === 'string' &&
+              /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(metadata.pageId) &&
+              pageUrl.pathname.toLowerCase().endsWith(metadata.pageId.toLowerCase().replaceAll('-', ''))) {
+            pageIds.add(metadata.pageId.toLowerCase());
+          }
+          const target = typeof metadata.redirectUrl === 'string' && parseWebUrl(metadata.redirectUrl);
+          if (metadata.requiresRedirect === true && target && target.protocol === 'https:' &&
+              pageUrl.protocol === 'https:' && target.origin !== pageUrl.origin) replacements.push(target.href);
+        } catch { /* Malformed navigation data declares no destination. */ }
+      }
+      for (const match of code.matchAll(/\$\(\s*['"]\.([\w-]+)['"]\s*\)\.text\(\s*[\w$]+\s*\)/g)) substitutedClasses.add(match[1]);
+      if (!rendered) for (const match of code.matchAll(/\.(?:addClass|removeClass)\(\s*['"]([\w-]+)['"]\s*\)/g))
+        toggledClasses.add(match[1]);
+      if (!rendered && /\.style\.display\s*=\s*['"]block['"]/.test(code)) {
+        for (const match of code.matchAll(/getElementsByClassName\(\s*['"]([\w-]+)['"]\s*\)/g)) visibilityClasses.add(match[1]);
+      }
+      if (!rendered && /\bcreateTreeWalker\s*\(/.test(code) && /\bSHOW_TEXT\b/.test(code) &&
+          /\.nodeValue\s*=(?!=)/.test(code) && /\.replace(?:All)?\s*\(/.test(code)) rewritesVisibleText = true;
+      for (const match of code.matchAll(/document\.getElementById\(\s*['"]([\w-]+)['"]\s*\)\.innerHTML\s*=\s*[\w$]+\s*;/g)) {
+        insertedBodyIds.add(match[1]);
+      }
       const wrapper = /^self\.__next_f\.push\((\[1,[\s\S]*\])\);?$/.exec(code);
       if (wrapper) {
         try {
@@ -197,6 +286,8 @@ export function extractPage(html: string, url: string, rendered = false): Extrac
       if (match) replacements.push(match[2]);
       const assignment = /^(?:window\.)?location\.href\s*=\s*(['"])([^'"\\\s]+)\1\s*;?$/.exec(script);
       if (assignment) replacements.push(assignment[2]);
+      const guarded = /^try\s*\{\s*(?:window\.)?location\.href\s*=\s*(['"])([^'"\\\s]+)\1\s*;?\s*\}\s*catch\s*\(\s*(\w+)\s*\)\s*\{\s*(?:console\.(?:log|error|warn)\(\s*\3\s*\)\s*;?)?\s*\}\s*;?$/.exec(script);
+      if (guarded) replacements.push(guarded[2]);
     }
     if (styledHidden(node) && !disclosureRegions.has(node)) {
       // Some accordions animate a wrapper around their named panel. Include
@@ -231,7 +322,17 @@ export function extractPage(html: string, url: string, rendered = false): Extrac
       legacyArticles.push(node);
     }
     if (tag === 'div') {
+      if (attribute(node, 'id') && !node.childNodes.some(child =>
+        'tagName' in child || ('value' in child && child.value.trim())) && node.parentNode && 'tagName' in node.parentNode) {
+        const peers = children(node.parentNode);
+        const previous = peers[peers.indexOf(node) - 1];
+        if (previous && previous.tagName === 'p' &&
+            /(?:以下|如下)[^。！？\n]{0,60}(?:第三方|SDK|服务商)[^。！？\n]{0,30}[：:]$/iu.test(textOf(previous)))
+          needsVisibilityCheck = true;
+      }
       const tokens = (attribute(node, 'class') ?? '').split(/\s+/);
+      if (attribute(node, 'itemprop')?.split(/\s+/).includes('articleBody') ||
+          tokens.some(token => /^(?:blogpost|post)[-_](?:body|content)$/i.test(token))) authoredBodies.push(node);
       if (tokens.includes('entry-content') || attribute(node, 'id') === 'main-content') entryContents.push(node);
       if (tokens.includes('details')) contentRoots.push(node);
       // Rich-text widgets can contain only hydration data until the page renders.
@@ -241,7 +342,10 @@ export function extractPage(html: string, url: string, rendered = false): Extrac
         /(?:help|article|agreement|policy|document|terms|disclaimer)[-_]?(?:content|text|preview|wrapper)$/i.test(token))) documentMounts.push(node);
     }
     if (tag === 'div' && ['content', 'container'].includes(attribute(node, 'class') ?? '')) proseContainers.push(node);
-    if (tag === 'iframe') frames.push(attribute(node, 'src') ?? '');
+    if (tag === 'iframe') {
+      frames.push(attribute(node, 'src') ?? '');
+      frameElements.push(node);
+    }
     const href = attribute(node, 'href');
     if (tag === 'link' && href && node.parentNode && 'tagName' in node.parentNode && node.parentNode.tagName === 'head' &&
         attribute(node, 'rel')?.toLowerCase() === 'alternate' && attribute(node, 'type')?.toLowerCase() === 'text/html' &&
@@ -259,7 +363,7 @@ export function extractPage(html: string, url: string, rendered = false): Extrac
     }
   });
   const paragraphs: Paragraph[] = [];
-  let hasDeferredText = false;
+  let hasDeferredText = rewritesVisibleText && /terms|privacy|agreement|隐私|协议/i.test(title);
   let section: string | null = null;
   let pendingHeading: string | null = null;
   let proseCount = 0;
@@ -287,6 +391,15 @@ export function extractPage(html: string, url: string, rendered = false): Extrac
   const richText = richTextWidgets.length === 1 ? richTextWidgets[0] : undefined;
   const entry = entryContents.length === 1 && textOf(entryContents[0]).length >= 500 ? entryContents[0] : undefined;
   const legalPage = /terms|privacy|agreement|隐私|协议/i.test(title);
+  const authored = legalPage && authoredBodies.length === 1 && textOf(authoredBodies[0]).length >= 20 ? authoredBodies[0] : undefined;
+  let insertedBody: Element | undefined;
+  if (legalPage && policyApp && insertedBodyIds.size === 1) {
+    visit(policyApp, node => {
+      if ('tagName' in node && ['article','section','div'].includes(node.tagName) &&
+          insertedBodyIds.has(attribute(node, 'id') ?? '')) insertedBody = node;
+    });
+    if (insertedBody && textOf(policyApp).length - textOf(insertedBody).length > 120) insertedBody = undefined;
+  }
   // A title-only main landmark may sit inside the first of several document sections.
   if (main && legalPage && textOf(main).length < 100) {
     let ancestor: Node | null = main;
@@ -306,7 +419,45 @@ export function extractPage(html: string, url: string, rendered = false): Extrac
     panel.childNodes = parseFragment(body).childNodes;
     disclosureRegions.add(panel);
   }
-  let root: Node = main ?? mount ?? (article && !tabPanels.has(article) ? article : undefined) ?? entry ?? policyApp ?? legacyArticle ?? contentRoot ?? richText ?? proseRoot ?? tree;
+  let root: Node = authored ?? main ?? mount ?? (article && !tabPanels.has(article) ? article : undefined) ?? entry ?? insertedBody ?? policyApp ?? legacyArticle ?? contentRoot ?? richText ?? proseRoot ?? tree;
+  const linkedDialogs = noticeDialogs.filter(dialog => noticeLabels.has(dialog.label));
+  if (!legalPage && noticeLabels.size === 1 && linkedDialogs.length === 1 && !authored && !linkedPolicyHeading) {
+    title = linkedDialogs[0].label;
+    root = linkedDialogs[0].body;
+    const spans = new Map<string, Element>();
+    visit(root, node => {
+      if (!('tagName' in node)) return;
+      if (node.tagName === 'template' || node.tagName === 'noscript') return false;
+      const id = attribute(node, 'id');
+      if (node.tagName === 'span' && id && !node.childNodes.length) spans.set(id, node);
+      if (node.tagName !== 'script' || attribute(node, 'src') !== undefined) return;
+      const type = attribute(node, 'type')?.trim().toLowerCase();
+      if (type && type !== 'text/javascript' && type !== 'application/javascript') return;
+      const code = node.childNodes.map(child => 'value' in child ? child.value : '').join('').trim();
+      // Some notices fill otherwise empty inline spans with plain text after
+      // parsing. Accept only complete sequences of unconditional literal writes.
+      const write = /document\.getElementById\(\s*(['"])([\w-]+)\1\s*\)\.(?:innerText|textContent)\s*=\s*(['"])([^'"\\\r\n]*)\3\s*;?/g;
+      if (!rendered && code.startsWith('document.getElementById(') && !code.replace(write, '').trim()) {
+        for (const m of code.matchAll(write)) {
+          const span = spans.get(m[2]);
+          if (span) span.childNodes = [{nodeName: '#text', value: m[4], parentNode: span}];
+        }
+      }
+    });
+  }
+  if (legalPage && article && root === article && article.parentNode?.nodeName === 'section') {
+    const first = article.parentNode as Element;
+    const siblings = first.parentNode && 'tagName' in first.parentNode ? children(first.parentNode) : [];
+    const sections: Element[] = [];
+    for (const sibling of siblings.slice(siblings.indexOf(first))) {
+      if (sibling.tagName !== 'section' || children(sibling).length !== 1 || children(sibling)[0].tagName !== 'article') break;
+      let heading = '';
+      visit(sibling, node => { if (!heading && 'tagName' in node && /^h[1-6]$/.test(node.tagName)) heading = node.tagName; });
+      if (sections.length ? !/^h[2-6]$/.test(heading) : heading !== 'h1') break;
+      sections.push(sibling);
+    }
+    if (sections.length > 1) root = { nodeName: '#document-fragment', childNodes: sections };
+  }
   if (!legalPage && linkedPolicyHeading?.parentNode) {
     const level = linkedPolicyHeading.tagName;
     const siblings = linkedPolicyHeading.parentNode.childNodes;
@@ -315,9 +466,23 @@ export function extractPage(html: string, url: string, rendered = false): Extrac
       /^h[1-6]$/.test(node.tagName) && node.tagName <= level);
     if (next > start) root = { nodeName: '#document-fragment', childNodes: siblings.slice(start, next) };
   }
+  const sectionControls = new Set(disclosureButtons.filter(button =>
+    regionLabels.get(attribute(button, 'aria-controls')!)?.split(/\s+/).includes(attribute(button, 'id')!)));
   visit(root, node => {
     if ('value' in node && node.nodeName === '#text') parts.push(node.value);
     if (!('tagName' in node)) return;
+    if (sectionControls.has(node) && !styledHidden(node) && attribute(node, 'hidden') === undefined &&
+        attribute(node, 'aria-hidden') !== 'true') {
+      flush();
+      parts.push(textOf(node, true));
+      flush();
+      return false;
+    }
+    if (visibilityClasses.size && styledHidden(node) &&
+        attribute(node, 'class')?.split(/\s+/).some(name => visibilityClasses.has(name)) && textOf(node, true).length >= 80)
+      needsVisibilityCheck = true;
+    if (node.tagName === 'tr' && attribute(node, 'class')?.split(/\s+/).some(name => toggledClasses.has(name)) &&
+        textOf(node).length >= 40) needsVisibilityCheck = true;
     if (!rendered && node.tagName === 'script' && node.parentNode && 'tagName' in node.parentNode &&
         node.parentNode.tagName === 'p' && !attribute(node, 'src') &&
         node.childNodes.some(child => 'value' in child && /\bdocument\.write(?:ln)?\s*\(/.test(child.value))) {
@@ -331,7 +496,10 @@ export function extractPage(html: string, url: string, rendered = false): Extrac
     if (omitted.has(node) || (skip.has(node.tagName) && !inlineLabel) || (node.tagName === 'form' && isEntryForm(node)) ||
         (!disclosureRegions.has(node) && (styledHidden(node) || attribute(node, 'hidden') !== undefined || attribute(node, 'aria-hidden') === 'true') &&
           !disclosureIds.has(attribute(node, 'id') ?? ''))) return false;
+    if (!rendered && node.tagName === 'p' && attribute(node, 'class')?.split(/\s+/).includes('visually-hidden')) needsVisibilityCheck = true;
     if (tabPanels.has(node)) parentSections.set(node, section);
+    if (node.tagName === 'span' && /^x{2,}$/i.test(textOf(node).trim()) &&
+        attribute(node, 'class')?.split(/\s+/).some(name => substitutedClasses.has(name))) needsVisibilityCheck = true;
     if (attribute(node, 'data-cfemail') && /^\[email\s+protected\]$/i.test(textOf(node))) hasDeferredText = true;
     if (tabTitles.has(node) || /^h[1-6]$/.test(node.tagName)) {
       flush();
@@ -353,14 +521,37 @@ export function extractPage(html: string, url: string, rendered = false): Extrac
   flush();
   if (proseCount) retainUnusedHeading();
   else paragraphs.length = 0;
+  if (legalPage && paragraphs.length && titleDates.length === 1 &&
+      !paragraphs.some(p => p.text.includes(titleDates[0]) || p.section === titleDates[0])) {
+    paragraphs.unshift({ id: 'p0', section: title, text: titleDates[0] });
+  }
   function sameOriginDocument(values: string[]) {
     const target = values.length === 1 && values[0] ? URL.parse(values[0], base) : null;
     if (!target) return;
-    target.hash = '';
+    if (!/^#!?\//.test(target.hash)) target.hash = '';
     if (target.protocol === 'https:' && target.origin === new URL(url).origin && parseWebUrl(target.href) &&
         target.href !== url.split('#')[0]) return target.href;
   }
   const documentFrame = sameOriginDocument(frames);
+  const indexedFrames: {url: string; title: string}[] = [];
+  const group = frameElements[0]?.parentNode;
+  if (!pageUrl.hash && group && frames.length >= 2 && frames.length <= 4 &&
+      !paragraphs.some(p => p.text.length >= 120) &&
+      frameElements.every(frame => frame.parentNode === group)) {
+    const labels: string[] = [];
+    visit(group, node => {
+      if (!('tagName' in node) || node.tagName !== 'a' || !/^#[\w-]+$/.test(attribute(node, 'href') ?? '')) return;
+      const title = textOf(node).trim();
+      if (title.length <= 90 && /隐私|个人信息|privacy|terms of (?:use|service)/iu.test(title)) labels.push(title);
+    });
+    if (labels.length === frames.length && new Set(labels).size === labels.length) {
+      for (const [i, value] of frames.entries()) {
+        const target = URL.parse(value, base);
+        if (!target || target.protocol !== 'https:' || target.port || !parseWebUrl(target.href)) break;
+        indexedFrames.push({url: target.href, title: labels[i]});
+      }
+    }
+  }
   const replacement = sameOriginDocument(replacements);
   if (!replacement && replacements.some(value => {
     const destination = URL.parse(value, base);
@@ -373,6 +564,36 @@ export function extractPage(html: string, url: string, rendered = false): Extrac
       ...(destination && parseWebUrl(destination.href) && { publishedDestination: destination.href }) };
   }
   const htmlAlternate = sameOriginDocument(alternates);
+  // Some documents ship several editions under identical headings. A script
+  // chooses the visible sibling. Never concatenate them while that choice
+  // is pending, even when each revision already contains complete clauses.
+  if (/\.style\.display\s*=\s*['"]none['"]/.test(html) && /\.style\.display\s*=\s*['"]block['"]/.test(html)) {
+    const siblings = new Map<Node, Set<string>>();
+    const ids = new Set(Array.from(html.matchAll(/(['"])#([\w-]+)\1/g), match => match[2]));
+    visit(tree, node => {
+      if (!('tagName' in node)) return;
+      if (styledHidden(node) || attribute(node, 'hidden') !== undefined) return false;
+      const id = attribute(node, 'id');
+      if (!id || !ids.has(id) || !node.parentNode) return;
+      const heading = children(node).find(child => child.tagName === 'h1');
+      if (!heading) return;
+      const title = textOf(heading);
+      if (!/隐私|個人資料|个人信息|privacy|agreement|协议/iu.test(title)) return;
+      const seen = siblings.get(node.parentNode) ?? new Set<string>();
+      if (seen.has(title)) needsVisibilityCheck = true;
+      seen.add(title);
+      siblings.set(node.parentNode, seen);
+    });
+  }
+  // Hydration can place document metadata inside a hidden staging container.
+  // Its alternate URLs are evidence of language routing, never policy prose.
+  if (hasDeferredText && html.includes('hreflang')) visit(tree, node => {
+    if (!('tagName' in node) || node.tagName !== 'link' || attribute(node, 'rel')?.toLowerCase() !== 'alternate') return;
+    const lang = attribute(node, 'hreflang') ?? '';
+    const dest = URL.parse(attribute(node, 'href') ?? '', base);
+    if (/^[a-z]{2,3}(?:-[a-z]{2,4})?$/i.test(lang) && dest?.origin === pageUrl.origin &&
+        dest.pathname.toLowerCase() === '/' + lang.toLowerCase() + pageUrl.pathname.toLowerCase()) hasLanguageRoutes = true;
+  });
   const awaitingPublishedProse = needsVisibilityCheck || (localizedText && offersChinese && !/^zh\b/i.test(language)) ||
     !!policyApp && !textOf(policyApp).trim() ||
     hasSerializedParagraphs && /terms|privacy|agreement|隐私|协议/i.test(title) &&
@@ -382,9 +603,13 @@ export function extractPage(html: string, url: string, rendered = false): Extrac
     if (content.paragraphs.length) return { ...content, title };
   }
   return { url, title: title || new URL(url).hostname, paragraphs, ...(hasDeferredText ? { hasDeferredText: true } : {}),
+    ...(rewritesVisibleText && legalPage ? { rewritesVisibleText: true } : {}),
     ...(hasUrlSelectedPanels ? { hasUrlSelectedPanels: true } : {}),
+    ...(hasLanguageRoutes ? { hasLanguageRoutes: true as const } : {}),
     ...(awaitingPublishedProse ? { awaitingPublishedProse: true } : {}),
     ...(documentFrame && { documentFrame }),
+    ...(indexedFrames.length >= 2 && indexedFrames.length === frames.length && { indexedFrames }),
+    ...(pageIds.size === 1 && { publishedPageId: [...pageIds][0] }),
     ...(replacement && { replacement }), ...(htmlAlternate && { htmlAlternate }),
     links: Array.from(links, ([url, label]) => ({ url, label })) };
 }

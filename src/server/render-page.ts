@@ -11,6 +11,18 @@ const policy = "sandbox allow-scripts allow-same-origin; default-src 'none'; scr
 
 export function hasBody(page: ExtractedPage) {
   if (page.awaitingPublishedProse) return false;
+  if (page.paragraphs.length <= 4 && page.paragraphs.some(p => /正在.{0,10}加载/u.test(p.text)) &&
+      page.paragraphs.every(p => /^(?:正在.{0,10}加载|请稍(?:后|候)|放松一下吧)[\s~～…。.！!]*$/u.test(p.text.trim()))) return false;
+  const shortStatus = /^(?:(?:啊[，, ]*)?发生了一个错误[，, ]*(?:我们会尽快修复该问题|请稍后再试)[！!。]?|(?:对不起[，, ]*)?连接需要一些时间[。…]*|(?:already (?:a subscriber|a member|registered)\?\s*)?sign in|log in)$/iu;
+  if (page.paragraphs.length <= 2 && shortStatus.test(page.paragraphs.map(p => p.text.trim()).join(' '))) return false;
+  if (page.paragraphs.length === 1 && /^(?:we|this (?:site|website)) (?:use|uses) cookies\b/i.test(page.paragraphs[0].text) &&
+      /learn more about our (?:privacy|cookie) policy\s*[.!]?$/i.test(page.paragraphs[0].text.trim()) &&
+      page.links.some(link => /(?:privacy|cookie) policy/i.test(link.label))) return false;
+  if (page.links.length >= 2) {
+    const labels = new Set(page.links.map(link => link.label.trim()));
+    const chrome = /^(?:©\s|(?:sign in|log in|登录|登入)$)/iu;
+    if (page.paragraphs.every(p => !p.section && (labels.has(p.text.trim()) || chrome.test(p.text.trim())))) return false;
+  }
   const networkNotice = /^(?:当前)?网络(?:异常|错误|出现了?(?:一些)?问题)[，,。 ]*(?:请稍后(?:再试|重试))?[。.!！]?$/u;
   if (page.paragraphs.length === 1 && networkNotice.test(page.paragraphs[0].text.trim())) return false;
   if (page.paragraphs.every(p => /^(?:下载|下載|download)$/iu.test(p.text.trim()))) return false;
@@ -18,7 +30,7 @@ export function hasBody(page: ExtractedPage) {
   const shortError = /^(?:(?:很抱歉|对不起)[！!，, ]*)?(?:您(?:浏览|访问)的)?(?:网页|页面)(?:不存在|已删除)|^(?:404\s*[-:：]?\s*)?page not found\b/iu;
   if (page.paragraphs.length <= 6 && page.paragraphs.every(p => p.text.length < 100) &&
       [page.title, ...page.paragraphs.map(p => p.text)].some(text => shortError.test(text))) return false;
-  return page.paragraphs.some(p => !/^(loading[. …]*|加载中[。.… ]*|please enable javascript.*)$/iu.test(p.text));
+  return page.paragraphs.some(p => !/^(?:loading[. …]*|(?:页面)?加载中[。.… ]*|please enable javascript.*)$/iu.test(p.text.trim()));
 }
 
 export async function renderPage(initial: WebResource, parent: AbortSignal, read = readPublicResource): Promise<ExtractedPage> {
@@ -43,7 +55,12 @@ export async function renderPage(initial: WebResource, parent: AbortSignal, read
     const page = await context.newPage();
     const initialUrl = new URL(initial.url);
     initialUrl.hash = '';
+    const initialPage = extractPage(initial.body.toString('utf8'), initial.url);
+    const inlineRewrite = initialPage.rewritesVisibleText && initialPage.paragraphs.some(p => p.text.length >= 100);
+    const beforeRewrite = inlineRewrite ? initialPage.paragraphs.map(p => p.text).join('\n') : undefined;
     let first = true;
+    let documentMove: string | undefined;
+    let proposedSource: string | undefined;
     let remaining = limits.maxResponseBytes;
     let requests = 0;
     // A burst of scripts must not occupy dozens of outbound connections.
@@ -57,6 +74,20 @@ export async function renderPage(initial: WebResource, parent: AbortSignal, read
           first = false;
           resource = initial;
         } else {
+          if (request.isNavigationRequest() && request.frame() === page.mainFrame()) {
+            const target = new URL(request.url());
+            if (request.method() === 'GET' && initialUrl.protocol === 'https:' && target.protocol === 'https:' &&
+                !target.username && !target.password && target.href !== initialUrl.href) {
+              if (!target.port) documentMove = target.href;
+              else if (target.origin !== initialUrl.origin) proposedSource = target.href;
+            }
+            await route.abort();
+            return;
+          }
+          // The published text and its inline rewrite are already present.
+          // Keep styles for visibility checks without waiting for analytics
+          // or external application scripts to run before DOMContentLoaded.
+          if (inlineRewrite && request.resourceType() !== 'stylesheet') { await route.abort(); return; }
           if (network.aborted || ++requests > 64 || remaining <= 0 || request.method() !== 'GET' ||
               !allowedTypes.has(request.resourceType())) throw new ReadError('BLOCKED_URL');
           if (activeReads >= 2) await new Promise<void>(resolve => waiting.push(resolve));
@@ -84,13 +115,15 @@ export async function renderPage(initial: WebResource, parent: AbortSignal, read
         await route.abort().catch(() => {});
       }
     });
-    const initialPage = extractPage(initial.body.toString('utf8'), initial.url);
-    const initialParagraphs = initialPage.hasUrlSelectedPanels ? initialPage.paragraphs.map(p => p.text).join('\n') : undefined;
+    const compact = (value: string) => value.replace(/\s+/gu, '');
+    const initialParagraphs = initialPage.hasUrlSelectedPanels ? initialPage.paragraphs.map(p => compact(p.text)).filter(p => p.length >= 60) : undefined;
     await page.goto(initial.url, { waitUntil: 'domcontentloaded', timeout: limits.renderTimeoutMs });
     let frameRead = false;
     let lastProse: string | undefined;
     let unchangedSince = 0;
     while (!signal.aborted) {
+      if (documentMove) throw new ReadError('TEXT_UNAVAILABLE', initial.url, documentMove);
+      if (proposedSource) throw new ReadError('TEXT_UNAVAILABLE', initial.url, undefined, proposedSource);
       const html = await page.evaluate(max => {
         const root = document.documentElement;
         if (root.outerHTML.length > max) return null;
@@ -104,7 +137,7 @@ export async function renderPage(initial: WebResource, parent: AbortSignal, read
         }
         for (let i = 0; i < nodes.length; i++) {
           const node = nodes[i];
-          if ((node.childElementCount || node.matches('p.visually-hidden')) && !node.matches('script,style,template') && !controlled.has(node.id) &&
+          if ((node.childElementCount || node.textContent?.trim()) && !node.matches('script,style,template') && !controlled.has(node.id) &&
               !regionAncestors.has(node) && getComputedStyle(node).display === 'none') copies[i].setAttribute('hidden', '');
         }
         return copy.outerHTML;
@@ -112,8 +145,17 @@ export async function renderPage(initial: WebResource, parent: AbortSignal, read
       if (html === null || Buffer.byteLength(html) > limits.maxResponseBytes) throw new ReadError('TEXT_UNAVAILABLE');
       const result = extractPage(html, initial.url, true);
       const stillMounting = initialPage.awaitingPublishedProse && result.paragraphs.every(p => p.text.length < 40);
-      if (hasBody(result) && !stillMounting && !result.hasDeferredText &&
-          (initialParagraphs === undefined || result.paragraphs.some(p => p.text.length >= 60 && !initialParagraphs.includes(p.text)))) {
+      let switchedPanel = true;
+      if (initialParagraphs) {
+        const current = compact(result.paragraphs.map(p => p.text).join(''));
+        const old = initialParagraphs.join('');
+        const retained = initialParagraphs.filter(p => current.includes(p)).join('').length;
+        switchedPanel = retained <= old.length / 2 &&
+          result.paragraphs.some(p => compact(p.text).length >= 60 && !old.includes(compact(p.text)));
+      }
+      const rewritten = beforeRewrite === undefined || result.paragraphs.some(p =>
+        p.text.length >= 60 && !beforeRewrite.includes(p.text));
+      if (hasBody(result) && !stillMounting && !result.hasDeferredText && switchedPanel && rewritten) {
         const prose = JSON.stringify(result.paragraphs);
         if (prose !== lastProse) { lastProse = prose; unchangedSince = Date.now(); }
         else if (Date.now() - unchangedSince >= 450) return result;

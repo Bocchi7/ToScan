@@ -11,11 +11,13 @@ export class ReadError extends Error {
   readonly code: ReadFailureCode;
   readonly browserSource?: string;
   readonly browserTarget?: string;
-  constructor(code: ReadFailureCode, browserSource?: string, browserTarget?: string) {
+  readonly proposedSource?: string;
+  constructor(code: ReadFailureCode, browserSource?: string, browserTarget?: string, proposedSource?: string) {
     super(code);
     this.code = code;
     this.browserSource = browserSource;
     this.browserTarget = browserTarget;
+    this.proposedSource = proposedSource;
   }
 }
 
@@ -58,14 +60,14 @@ export function needsPolicyDns(host: string, targets: { address: string }[], con
 }
 
 /** Connect to the address we actually validated. Keep the URL hostname for Host and TLS. */
-export async function readPublicResource(address: string, signal: AbortSignal, maxBytes: number, origin?: string): Promise<WebResource> {
+export async function readPublicResource(address: string, signal: AbortSignal, maxBytes: number, origin?: string, documentRequest = false, httpsOnly = false): Promise<WebResource> {
   try {
-    return await readResource(address, signal, maxBytes, 5, origin);
+    return await readResource(address, signal, maxBytes, 5, origin, documentRequest, false, httpsOnly);
   } catch (error) {
     // A public GET may lose its connection. Revalidate every hop on retry,
     // charging both attempts to the caller's original deadline.
     if ((error as NodeJS.ErrnoException).code !== 'ECONNRESET' || signal.aborted) throw error;
-    return readResource(address, signal, maxBytes, 5, origin);
+    return readResource(address, signal, maxBytes, 5, origin, documentRequest, true, httpsOnly);
   }
 }
 
@@ -78,7 +80,7 @@ export async function resolvePublicTargets(url: URL, signal: AbortSignal, public
     const previous = publicDns.get(host);
     if (previous) targets = previous;
     else {
-      const dns = await readResource('https://8.8.8.8/resolve?type=A&name=' + host, signal, 16384, 0);
+      const dns = await readResource('https://8.8.8.8/resolve?type=A&name=' + host, signal, 16384, 0, 'https://8.8.8.8', false);
       const reply = JSON.parse(dns.body.toString('utf8'));
       const answers = reply.Status === 0 && Array.isArray(reply.Answer) ? reply.Answer : [];
       targets = answers.filter((rr: { type: number }) => rr.type === 1)
@@ -90,36 +92,58 @@ export async function resolvePublicTargets(url: URL, signal: AbortSignal, public
   return targets;
 }
 
-async function readResource(address: string, signal: AbortSignal, maxBytes: number, maxRedirects: number, origin?: string): Promise<WebResource> {
+async function readResource(address: string, signal: AbortSignal, maxBytes: number, maxRedirects: number, origin: string | undefined, documentRequest: boolean, retried = false, httpsOnly = false): Promise<WebResource> {
   let url = parseWebUrl(address);
+  let httpsChain = url?.protocol === 'https:';
   const publicDns = new Map<string, { address: string; family: number }[]>();
   for (let hop = 0; hop <= maxRedirects; hop++) {
     signal.throwIfAborted();
-    if (!url || (origin && url.origin !== origin)) throw new ReadError('BLOCKED_URL');
+    if (!url || (httpsOnly && url.protocol !== 'https:') || (origin && url.origin !== origin)) throw new ReadError('BLOCKED_URL');
     const targets = await resolvePublicTargets(url, signal, publicDns);
     signal.throwIfAborted();
-    const target = targets[0];
+    const target = (retried && targets.length > 1) ? targets[1] : targets[0];
     const transport = url.protocol === 'https:' ? https : http;
     const response = await new Promise<http.IncomingMessage>((resolve, reject) => {
       const options: http.RequestOptions & { autoSelectFamily: boolean } = {
         agent: false, signal, family: target.family, autoSelectFamily: false,
         lookup: (_name, _options, callback) => callback(null, target.address, target.family),
         headers: {
+          ...(documentRequest && { accept: 'text/html, application/xhtml+xml, application/pdf, text/plain;q=0.9, */*;q=0.1' }),
           'accept-encoding': 'gzip, identity',
           'accept-language': 'zh-CN,zh;q=0.9,en;q=0.8',
           'user-agent': 'ToScan/0.1',
         },
       };
       const req = transport.get(url!, options, resolve);
-      req.on('error', reject);
+      req.on('error', (error: NodeJS.ErrnoException) => {
+        // DNS and address validation have finished for this connection. A
+        // transport timeout or repeated reset can use the user's authorized
+        // browser. A different destination still needs separate permission.
+        const timedOut = error.code === 'ABORT_ERR' && signal.reason?.name === 'TimeoutError';
+        const legacyHandshake = documentRequest && url?.href === address && error.code === 'EPROTO' &&
+          error.message.includes('unsafe legacy renegotiation disabled');
+        if ((timedOut || legacyHandshake || (retried && error.code === 'ECONNRESET')) &&
+            httpsChain && url && !origin) {
+          reject(new ReadError('FETCH_FAILED', address, url.origin === new URL(address).origin ? undefined : url.href));
+        } else reject(error);
+      });
     });
     try {
       const status = response.statusCode ?? 0;
       if ([301, 302, 303, 307, 308].includes(status) && response.headers.location) {
-        url = parseWebUrl(new URL(response.headers.location, url).href);
+        const next = new URL(response.headers.location, url);
+        if (!response.headers.location.includes('#')) next.hash = url.hash;
+        url = parseWebUrl(next.href);
+        httpsChain = httpsChain && url?.protocol === 'https:';
         continue;
       }
-      if (status === 401 || status === 403) throw new ReadError('LOGIN_REQUIRED', status === 403 && !response.headers['www-authenticate'] && url.origin === new URL(address).origin ? address : undefined);
+      if (status === 404 || status === 410) throw new ReadError('DOCUMENT_NOT_FOUND');
+      if (status === 401 || (status === 403 && response.headers['www-authenticate'])) throw new ReadError('LOGIN_REQUIRED');
+      if (status === 403) throw new ReadError('ACCESS_DENIED', url.origin === new URL(address).origin ? address : undefined);
+      // The server cannot serve a representation for this request. A browser
+      // may negotiate the same public document using its native formats.
+      if (status === 406 && httpsChain && !origin && url.href === address && !response.headers['www-authenticate'])
+        throw new ReadError('FETCH_FAILED', address);
       // A public HTTPS redirect can end at a visitor gateway. Only the exact
       // submitted document is eligible for capture, never the gateway page.
       if (status === 432 && hop > 0 && address.startsWith('https://') && url.protocol === 'https:' &&

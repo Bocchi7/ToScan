@@ -6,6 +6,39 @@ import type { WebResource } from '../../src/server/public-web.ts';
 const url = 'https://policy.example/terms';
 const html = '<title>Terms</title><main>Loading…</main><script src="/app.js"></script>';
 
+test('only reads the edition selected by the page script', async () => {
+  const current = 'We delete your account information within thirty days of your request.';
+  const body = '<main><div id="old"><h1>Privacy Policy</h1><p>Retired rule.</p></div>' +
+    '<div id="current"><h1>Privacy Policy</h1><p>' + current + '</p></div></main>' +
+    "<script>document.querySelector('#old').style.display='none';document.querySelector('#current').style.display='block';</script>";
+  const read = createPageReader(async address => ({url: address, contentType: 'text/html', body: Buffer.from(body)}));
+  const doc = await read(url, new AbortController().signal);
+  expect(doc.paragraphs.map(p => p.text)).toEqual([current]);
+});
+
+test('waits for a disclosed third-party list before accepting the surrounding policy', async () => {
+  const content = '<main><h1>隐私政策</h1><p>这份隐私政策说明个人信息将如何使用和保存。</p>' +
+    '<p>以下是我们接入的主要第三方服务商的信息：</p><div id="services"></div></main>' +
+    '<script>document.getElementById("services").innerHTML="<p>Example SDK collects device details to deliver the requested service.</p>";</script>';
+  const read = createPageReader(async address => ({url: address, contentType: 'text/html', body: Buffer.from(content)}));
+  const page = await read(url, new AbortController().signal);
+  expect(page.paragraphs.at(-1)?.text).toContain('Example SDK collects device details');
+});
+
+test('observes a document navigation without fetching it and offers the validated destination to the extension', async () => {
+  const destination = 'https://8.8.8.8/policy';
+  const requests: string[] = [];
+  const read = createPageReader(async address => {
+    requests.push(address);
+    return address === url ? { url, contentType: 'text/html', body: Buffer.from(html) } :
+      { url: address, contentType: 'application/javascript', body: Buffer.from('location.assign(' + JSON.stringify(destination) + ')') };
+  });
+  await expect(read(url, new AbortController().signal, undefined, true)).rejects.toMatchObject({
+    code: 'TEXT_UNAVAILABLE', browserSource: url, browserTarget: destination
+  });
+  expect(requests).toEqual([url, 'https://policy.example/app.js']);
+});
+
 test('renders a JavaScript agreement using the same reader for scripts and data', async () => {
   const requests: string[] = [];
   const resources = new Map([

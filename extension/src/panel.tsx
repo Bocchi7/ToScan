@@ -6,6 +6,7 @@ import { App } from '../../web/src/App.tsx';
 import { createHttpApi } from '../../web/src/api.ts';
 import { collect } from './collect.ts';
 import { authorize } from './authorize.ts';
+import { requestDestination } from './browser-read.ts';
 import { highlightSelection, readPageSelection } from './highlight.ts';
 import '../../web/src/styles.css';
 import './panel.css';
@@ -13,6 +14,7 @@ import './panel.css';
 declare const __TOSCAN_WEB_ORIGIN__: string;
 const api = createHttpApi(__TOSCAN_WEB_ORIGIN__, {
   authorize,
+  confirmDestination: requestDestination,
   read: (url, target) => chrome.runtime.sendMessage({ type: 'panel-capture', url, target }),
 });
 type Scan = { tabId: number; result: NonNullable<Awaited<ReturnType<typeof collect>>>; documents: string[] };
