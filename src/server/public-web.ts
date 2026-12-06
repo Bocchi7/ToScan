@@ -60,9 +60,10 @@ export function needsPolicyDns(host: string, targets: { address: string }[], con
 }
 
 /** Connect to the address we actually validated. Keep the URL hostname for Host and TLS. */
-export async function readPublicResource(address: string, signal: AbortSignal, maxBytes: number, origin?: string, documentRequest = false, httpsOnly = false): Promise<WebResource> {
+export async function readPublicResource(address: string, signal: AbortSignal, maxBytes: number, origin?: string, documentRequest = false, httpsOnly = false,
+  publicDns = new Map<string, PublicTargets>()): Promise<WebResource> {
   try {
-    return await readResource(address, signal, maxBytes, 5, origin, documentRequest, false, httpsOnly);
+    return await readResource(address, signal, maxBytes, 5, origin, documentRequest, false, httpsOnly, publicDns);
   } catch (error) {
     // A public GET may lose its connection. Revalidate every hop on retry,
     // charging both attempts to the caller's original deadline.
@@ -92,10 +93,10 @@ export async function resolvePublicTargets(url: URL, signal: AbortSignal, public
   return targets;
 }
 
-async function readResource(address: string, signal: AbortSignal, maxBytes: number, maxRedirects: number, origin: string | undefined, documentRequest: boolean, retried = false, httpsOnly = false): Promise<WebResource> {
+async function readResource(address: string, signal: AbortSignal, maxBytes: number, maxRedirects: number, origin: string | undefined, documentRequest: boolean, retried = false, httpsOnly = false,
+  publicDns = new Map<string, PublicTargets>()): Promise<WebResource> {
   let url = parseWebUrl(address);
   let httpsChain = url?.protocol === 'https:';
-  const publicDns = new Map<string, { address: string; family: number }[]>();
   for (let hop = 0; hop <= maxRedirects; hop++) {
     signal.throwIfAborted();
     if (!url || (httpsOnly && url.protocol !== 'https:') || (origin && url.origin !== origin)) throw new ReadError('BLOCKED_URL');

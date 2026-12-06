@@ -8,6 +8,9 @@ const sections: Array<[Section, string]> = [
   ['impact', '对你的影响'], ['choices', '可选行动'],
 ];
 
+const readLabels = { backend: '后端已读取', browser: '扩展已补读', failed: '未取得正文',
+  notAuthorized: '后端未读到 · 未授权扩展补读', captureFailed: '扩展补读未取得可用正文' };
+
 const gapText = {
   BLOCKED_URL: '这个地址无法读取',
   LOGIN_REQUIRED: '读取该协议需要登录',
@@ -59,7 +62,10 @@ export function AnswerView({ turn, index, onCitation, onSource }: {
       <h2>{input.question}</h2>
       {input.rows.length > 0 && <details className="submitted">
         <summary>本轮提交的链接 · {input.rows.length}</summary>
-        <ul>{input.rows.map((url) => <li key={url}><ExternalSource url={url} /></li>)}</ul>
+        <ul>{input.rows.map(url => {
+          const result = answer.documentReads?.find(item => item.url === parseWebUrl(url)?.href);
+          return <li key={url}>{result && <span>{readLabels[result.status]} · </span>}<ExternalSource url={url} /></li>;
+        })}</ul>
       </details>}
     </header>
     <div className="answer">

@@ -85,6 +85,7 @@ export type Gap =
   | { code: 'BUDGET_EXHAUSTED' | 'CITATION_INVALID' };
 
 export interface AnswerResponse {
+  documentReads?: { url: string; status: 'backend' | 'browser' | 'failed' | 'notAuthorized' | 'captureFailed' }[];
   analysisId: string;
   findings: Finding[];
   citations: Citation[];

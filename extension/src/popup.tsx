@@ -87,7 +87,7 @@ function Popup() {
     setFailed(false);
     try {
       const allowed = await authorize(urls);
-      if (allowed.length) {
+      if (urls.length) {
         const opened = await chrome.runtime.sendMessage({ type: 'import', urls, allowed });
         if (!opened) throw new Error('Import failed');
       } else {

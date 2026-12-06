@@ -49,7 +49,7 @@ function browserDocument(url: string, target?: string): Promise<BrowserReadResul
   });
 }
 
-function workspaceReadUrls(): string[] {
+export function workspaceReadUrls(): string[] {
   try {
     const urls = JSON.parse(document.documentElement.dataset.toscanBrowserRead ?? '[]');
     return Array.isArray(urls) ? urls : [];
@@ -82,13 +82,29 @@ export function createHttpApi(origin = '', reader?: DocumentReader): AnalysisApi
   async function submit(url: string, input: CreateAnalysisRequest | FollowUpRequest, selected: string[]) {
     const allowed = reader ? await reader.authorize(selected) : workspaceReadUrls();
     const browserReadUrls = selected.map(u => new URL(u).href).filter(u => allowed.includes(u));
+    const sources = new Map<string, string>();
+    const attempted = new Set<string>();
+    async function postAnswer(body: unknown) {
+      const answer = await post<AnswerResponse>(url, body);
+      const results = answer.documentReads;
+      if (!results) return answer;
+      const extension = reader || (typeof document !== 'undefined' && document.documentElement.dataset.toscanBrowserRead !== undefined);
+      answer.documentReads = selected.flatMap(original => {
+        const address = new URL(original).href;
+        const result = results.find(item => item.url === (sources.get(address) ?? address));
+        if (!result) return [];
+        const status = result.status !== 'failed' ? result.status : attempted.has(address) ? 'captureFailed' :
+          extension && !browserReadUrls.includes(address) ? 'notAuthorized' : 'failed';
+        return [{url: address, status}];
+      });
+      return answer;
+    }
     try {
-      return await post<AnswerResponse>(url, browserReadUrls.length ? { ...input, browserReadUrls } : input);
+      return await postAnswer(browserReadUrls.length ? { ...input, browserReadUrls } : input);
     } catch (error) {
       if (!(error instanceof RequestError) || error.code !== 'BROWSER_READ_NEEDED') throw error;
       const read = reader?.read ?? browserDocument;
       const requested = browserReadUrls.filter(url => error.urls.includes(url));
-      const sources = new Map<string, string>();
       // Tabs from the same site share cookies and storage during application startup.
       // Keep their captures independent while allowing other sites to render concurrently.
       const pendingByOrigin = new Map<string, Promise<BrowserReadResult | null>>();
@@ -101,13 +117,17 @@ export function createHttpApi(origin = '', reader?: DocumentReader): AnalysisApi
       }
       const docs = await Promise.all(requested.map(async original => {
         const proposal = error.proposals[original];
-        if (!proposal) return capture(original, error.targets[original]);
+        if (!proposal) {
+          attempted.add(original);
+          return capture(original, error.targets[original]);
+        }
         const target = URL.parse(proposal);
         if (!target || target.protocol !== 'https:' || target.username || target.password || !target.port ||
             target.origin === new URL(original).origin) return null;
         if (!window.confirm(`此协议跳转到以下地址。是否将它作为新的协议来源？\n\n${target.href}\n\n确认后 ToScan 将读取此地址，并将相关段落和问题发送给模型。`)) return null;
         sources.set(original, target.href);
         if (!reader?.confirmDestination || !await reader.confirmDestination(original, target)) return null;
+        attempted.add(original);
         const captured = await capture(target.href);
         return captured && 'text' in captured && captured.url === target.href && captured.finalUrl === target.href ? captured : null;
       }));
@@ -136,9 +156,9 @@ export function createHttpApi(origin = '', reader?: DocumentReader): AnalysisApi
       const payload = { ...confirmed, browserDocuments, ...(error.resumeToken && {resumeToken: error.resumeToken}) };
       const linked = new Set(browserDocuments.filter(d => new URL(d.url).origin === new URL(d.finalUrl).origin)
         .flatMap(d => (d.links ?? []).filter(l => new URL(l.url).origin === new URL(d.url).origin).map(l => l.url)));
-      if (!linked.size) return post<AnswerResponse>(url, payload);
+      if (!linked.size) return postAnswer(payload);
       try {
-        return await post<AnswerResponse>(url, { ...payload, relatedRead: 'available' });
+        return await postAnswer({ ...payload, relatedRead: 'available' });
       } catch (related) {
         if (!(related instanceof RequestError) || related.code !== 'BROWSER_READ_NEEDED' || !related.resumeToken) throw related;
         const extra: BrowserDocument[] = [];
@@ -148,7 +168,7 @@ export function createHttpApi(origin = '', reader?: DocumentReader): AnalysisApi
           if (doc && 'text' in doc && doc.url === address && doc.finalUrl === address &&
               new TextEncoder().encode(doc.text).length <= maxBrowserTextBytes) extra.push(doc);
         }
-        return post<AnswerResponse>(url, { ...payload, relatedRead: 'complete', resumeToken: related.resumeToken,
+        return postAnswer({ ...payload, relatedRead: 'complete', resumeToken: related.resumeToken,
           browserDocuments: [...browserDocuments, ...extra] });
       }
     }

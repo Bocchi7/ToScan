@@ -3,6 +3,8 @@ import { extractPage, type ExtractedPage } from './extract.ts';
 import { ReadError, readPublicResource, resolvePublicTargets, type WebResource } from './public-web.ts';
 import { hasBody, renderPage } from './render-page.ts';
 import { readBilibiliPolicy } from './bilibili-policy.ts';
+import { readTencentRule } from './tencent-rule.ts';
+import { readNetdiskPolicy } from './netdisk-policy.ts';
 import { createHash } from 'node:crypto';
 import verifiedCopies from '../../config/verified-policy-copies.json' with { type: 'json' };
 import { secureCaptureUrl } from '../link-import.ts';
@@ -29,19 +31,24 @@ export function createPageReader(read = readPublicResource): PageReader {
       return extractPdf(initial.body, initial.url, AbortSignal.any([signal, AbortSignal.timeout(limits.renderTimeoutMs)]));
     }
     // An empty successful response contains no document regardless of its media type.
-    if (browserAvailable && !initial.body.length && new URL(initial.url).origin === new URL(url).origin)
-      throw new ReadError('TEXT_UNAVAILABLE', url);
     const verified = initial.body.length === 0 && verifiedCopies.find(entry => entry.source === initial.url);
     if (verified) {
-      const copy = await read(verified.copy, AbortSignal.any([signal, AbortSignal.timeout(limits.fetchTimeoutMs)]),
-        limits.maxResponseBytes, new URL(verified.copy).origin);
-      if (copy.url !== verified.copy || copy.contentType.split(';')[0].trim().toLowerCase() !== 'text/html')
-        throw new ReadError('TEXT_UNAVAILABLE');
-      const document = extractPage(decode(copy), copy.url);
-      const text = (document.title + document.paragraphs.map(p => p.text).join('')).replace(/\s/gu, '');
-      if (createHash('sha256').update(text).digest('hex') !== verified.sha256) throw new ReadError('TEXT_UNAVAILABLE');
-      return document;
+      try {
+        const copy = await read(verified.copy, AbortSignal.any([signal, AbortSignal.timeout(limits.fetchTimeoutMs)]),
+          limits.maxResponseBytes, new URL(verified.copy).origin);
+        if (copy.url === verified.copy && copy.contentType.split(';')[0].trim().toLowerCase() === 'text/html') {
+          const document = extractPage(decode(copy), copy.url);
+          const text = (document.title + document.paragraphs.map(p => p.text).join('')).replace(/\s/gu, '');
+          if (createHash('sha256').update(text).digest('hex') === verified.sha256) return document;
+        }
+      } catch (error) {
+        signal.throwIfAborted();
+        if (!browserAvailable) throw error;
+      }
+      throw new ReadError('TEXT_UNAVAILABLE', browserAvailable ? url : undefined);
     }
+    if (!initial.body.length && new URL(initial.url).origin === new URL(url).origin)
+      throw new ReadError('TEXT_UNAVAILABLE', browserAvailable ? url : undefined);
     if (mime === 'text/plain') {
       const lines = decode(initial).split(/\r?\n/).map(s => s.trim()).filter(Boolean);
       if (!lines.length) throw new ReadError('TEXT_UNAVAILABLE');
@@ -127,11 +134,10 @@ export function createPageReader(read = readPublicResource): PageReader {
       throw new ReadError('POLICY_REDIRECTED');
     }
     if (result.movedOffOrigin) {
-      if (browserAvailable && url.startsWith('https://') && initial.url.startsWith('https://') && result.publishedDestination) {
+      if (url.startsWith('https://') && initial.url.startsWith('https://') && result.publishedDestination) {
         const target = secureCaptureUrl(result.publishedDestination);
         if (target && !target.port) {
-          // Do not follow cross-origin scripts on the server. Offer the exact
-          // public destination for separately authorized browser capture.
+          // Inspect the explicitly published destination as inert HTML.
           await resolvePublicTargets(target, signal);
           // A declared document can have further HTTP redirects. Establish
           // its final HTTPS address before requesting permission in the browser.
@@ -146,6 +152,21 @@ export function createPageReader(read = readPublicResource): PageReader {
               destination = final;
               if (/^text\/html\b/i.test(linked.contentType)) {
                 const intermediate = extractPage(decode(linked), final.href);
+                if (result.publishedDestination.startsWith('https://') && final.pathname !== '/' && !intermediate.replacement && !intermediate.movedOffOrigin &&
+                    !intermediate.hasDeferredText && !intermediate.hasUrlSelectedPanels && hasBody(intermediate) &&
+                    /privacy|terms|agreement|隐私|协议|条款/i.test(intermediate.title) &&
+                    intermediate.paragraphs.some(p => p.text.length >= 100)) return intermediate;
+                if (result.publishedDestination.startsWith('https://') && final.pathname !== '/' &&
+                    !intermediate.replacement && !intermediate.movedOffOrigin &&
+                    (!hasBody(intermediate) || intermediate.hasDeferredText || intermediate.hasUrlSelectedPanels) &&
+                    claimRender()) {
+                  const rendered = await renderPage({
+                    ...linked, body: Buffer.from(decode(linked)), contentType: 'text/html; charset=utf-8',
+                  }, signal, read);
+                  if (rendered.url === final.href && !rendered.replacement && !rendered.movedOffOrigin &&
+                      /privacy|terms|agreement|隐私|协议|条款/i.test(rendered.title) &&
+                      rendered.paragraphs.some(p => p.text.length >= 100)) return rendered;
+                }
                 const next = intermediate.movedOffOrigin && intermediate.publishedDestination ?
                   URL.parse(intermediate.publishedDestination) : null;
                 if (next?.protocol === 'https:' && !next.port && !next.username && !next.password &&
@@ -159,13 +180,19 @@ export function createPageReader(read = readPublicResource): PageReader {
               if (error instanceof ReadError && error.code === 'BLOCKED_URL') throw error;
             }
           }
-          throw new ReadError('TEXT_UNAVAILABLE', url, destination.href);
+          throw new ReadError('TEXT_UNAVAILABLE', browserAvailable ? url : undefined, browserAvailable ? destination.href : undefined);
         }
       }
       throw new ReadError('TEXT_UNAVAILABLE');
     }
     let staticBody = !result.replacement && !result.hasUrlSelectedPanels && hasBody(result) ? result : undefined;
     if (staticBody && !staticBody.hasDeferredText) return staticBody;
+    try {
+      const publishedRule = await readTencentRule(initial, signal, read) ?? await readNetdiskPolicy(initial, signal, read);
+      if (publishedRule) return publishedRule;
+    } catch {
+      signal.throwIfAborted();
+    }
     // A legacy viewer may put its entire document in one same-origin frame.
     // Read only one static document and share the wrapper's byte allowance.
     const target = staticBody ? undefined : result.replacement ?? result.documentFrame ?? result.htmlAlternate;
@@ -185,9 +212,14 @@ export function createPageReader(read = readPublicResource): PageReader {
         renderResource = frame;
       } else throw new ReadError('TEXT_UNAVAILABLE');
     }
-    const policy = browserAvailable ? undefined : await readBilibiliPolicy(renderResource.url, html, result.title, signal, read);
-    if (policy) return policy;
     const browserSource = renderResource.url === initial.url && initial.url.startsWith('https://') ? url : undefined;
+    try {
+      const policy = await readBilibiliPolicy(renderResource.url, html, result.title, signal, read);
+      if (policy) return policy;
+    } catch (error) {
+      if (!browserAvailable || !browserSource) throw error;
+      signal.throwIfAborted();
+    }
     // When a default document is still hydrating and offers localized routes,
     // let the user's browser select the actual language before extracting it.
     if (browserAvailable && browserSource && initial.url === url && result.hasLanguageRoutes && result.hasDeferredText)
@@ -255,13 +287,13 @@ export function createPageReader(read = readPublicResource): PageReader {
     try {
       return await readDocument(url, signal, claimRender, browserAvailable);
     } catch (error) {
-      if (!browserAvailable || !(error instanceof ReadError) || error.code !== 'TEXT_UNAVAILABLE' || !url.startsWith('http://')) throw error;
+      if (!(error instanceof ReadError) || error.code !== 'TEXT_UNAVAILABLE' || !url.startsWith('http://')) throw error;
       const secure = secureCaptureUrl(url);
       if (!secure) throw error;
       try {
         // Independently establish the public HTTPS destination. Do not trust
         // a redirect learned only from a cleartext response.
-        return await readDocument(secure.href, signal, () => false, true, true);
+        return await readDocument(secure.href, signal, () => false, browserAvailable, true);
       } catch (verified) {
         if (!(verified instanceof ReadError) || verified.browserSource !== secure.href) throw verified;
         const target = verified.browserTarget ?? secure.href;

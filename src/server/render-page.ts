@@ -11,6 +11,8 @@ const policy = "sandbox allow-scripts allow-same-origin; default-src 'none'; scr
 
 export function hasBody(page: ExtractedPage) {
   if (page.awaitingPublishedProse) return false;
+  if (page.paragraphs.length === 1 &&
+      /^(?:正文|文本|内容|页面|数据)加载失败[，,。 ]*(?:请刷新(?:页面)?(?:后)?重试|请稍后重试)[。！!]?$/u.test(page.paragraphs[0].text.trim())) return false;
   if (page.paragraphs.length <= 4 && page.paragraphs.some(p => /正在.{0,10}加载/u.test(p.text)) &&
       page.paragraphs.every(p => /^(?:正在.{0,10}加载|请稍(?:后|候)|放松一下吧)[\s~～…。.！!]*$/u.test(p.text.trim()))) return false;
   const shortStatus = /^(?:(?:啊[，, ]*)?发生了一个错误[，, ]*(?:我们会尽快修复该问题|请稍后再试)[！!。]?|(?:对不起[，, ]*)?连接需要一些时间[。…]*|(?:already (?:a subscriber|a member|registered)\?\s*)?sign in|log in)$/iu;
@@ -34,7 +36,7 @@ export function hasBody(page: ExtractedPage) {
 }
 
 export async function renderPage(initial: WebResource, parent: AbortSignal, read = readPublicResource): Promise<ExtractedPage> {
-  const signal = AbortSignal.any([parent, AbortSignal.timeout(limits.renderTimeoutMs)]);
+  const signal = AbortSignal.any([parent, AbortSignal.timeout(limits.documentFetchTimeoutMs)]);
   signal.throwIfAborted();
   const browser = await chromium.launch({
     chromiumSandbox: true, timeout: limits.renderTimeoutMs,
@@ -52,16 +54,23 @@ export async function renderPage(initial: WebResource, parent: AbortSignal, read
     signal.throwIfAborted();
     const context = await browser.newContext({ locale: 'zh-CN', offline: true, serviceWorkers: 'block', acceptDownloads: false });
     await context.routeWebSocket('**/*', socket => socket.close());
-    const page = await context.newPage();
+    let page = await context.newPage();
     const initialUrl = new URL(initial.url);
     initialUrl.hash = '';
-    const initialPage = extractPage(initial.body.toString('utf8'), initial.url);
-    const inlineRewrite = initialPage.rewritesVisibleText && initialPage.paragraphs.some(p => p.text.length >= 100);
-    const beforeRewrite = inlineRewrite ? initialPage.paragraphs.map(p => p.text).join('\n') : undefined;
+    let source = initial.url;
+    let initialPage = extractPage(initial.body.toString('utf8'), source);
+    let shell = !hasBody(initialPage);
+    let inlineRewrite = initialPage.rewritesVisibleText && initialPage.paragraphs.some(p => p.text.length >= 100);
+    let beforeRewrite = inlineRewrite ? initialPage.paragraphs.map(p => p.text).join('\n') : undefined;
     let first = true;
     let documentMove: string | undefined;
+    const visited = new Set([initialUrl.href]);
     let proposedSource: string | undefined;
-    let remaining = limits.maxResponseBytes;
+    let remaining = limits.maxRenderResourceBytes;
+    let lastResourceAt = Date.now();
+    // Reuse verified public DNS answers only within this render. Every
+    // connection still resolves and validates its target before connecting.
+    const publicDns = new Map<string, {address: string; family: number}[]>();
     let requests = 0;
     // A burst of scripts must not occupy dozens of outbound connections.
     let activeReads = 0;
@@ -95,11 +104,13 @@ export async function renderPage(initial: WebResource, parent: AbortSignal, read
           try {
             network.throwIfAborted();
             if (remaining <= 0) throw new ReadError('FETCH_FAILED');
-            resource = await read(request.url(), AbortSignal.any([network, AbortSignal.timeout(limits.fetchTimeoutMs)]), remaining);
+            resource = await read(request.url(), AbortSignal.any([network, AbortSignal.timeout(limits.fetchTimeoutMs)]),
+              Math.min(remaining, limits.maxResponseBytes), undefined, false, false, publicDns);
             // Do not present a redirected response under a different security origin.
             if (new URL(resource.url).origin !== new URL(request.url()).origin) throw new ReadError('BLOCKED_URL');
             remaining -= resource.body.length;
             if (remaining < 0) throw new ReadError('FETCH_FAILED');
+            lastResourceAt = Date.now();
           } finally {
             const next = waiting.shift();
             if (next) next();
@@ -116,13 +127,60 @@ export async function renderPage(initial: WebResource, parent: AbortSignal, read
       }
     });
     const compact = (value: string) => value.replace(/\s+/gu, '');
-    const initialParagraphs = initialPage.hasUrlSelectedPanels ? initialPage.paragraphs.map(p => compact(p.text)).filter(p => p.length >= 60) : undefined;
-    await page.goto(initial.url, { waitUntil: 'domcontentloaded', timeout: limits.renderTimeoutMs });
+    let initialParagraphs = initialPage.hasUrlSelectedPanels ? initialPage.paragraphs.map(p => compact(p.text)).filter(p => p.length >= 60) : undefined;
+    await page.goto(initial.url, { waitUntil: 'domcontentloaded', timeout: limits.documentFetchTimeoutMs })
+      .catch(error => { if (!documentMove && !proposedSource) throw error; });
     let frameRead = false;
     let lastProse: string | undefined;
     let unchangedSince = 0;
     while (!signal.aborted) {
-      if (documentMove) throw new ReadError('TEXT_UNAVAILABLE', initial.url, documentMove);
+      if (documentMove) {
+        if (new URL(documentMove).origin === initialUrl.origin && remaining > 0 && ++requests <= 64 &&
+            visited.size < 3 && !visited.has(documentMove)) {
+          const target = documentMove;
+          visited.add(target);
+          const moved = await read(target, network, Math.min(remaining, limits.maxResponseBytes), initialUrl.origin, true, true, publicDns);
+          remaining -= moved.body.length;
+          if (remaining >= 0 && moved.url === target && /^text\/html\b/i.test(moved.contentType)) {
+            const charset = moved.contentType.match(/charset=["']?([\w-]+)/i)?.[1];
+            const doc = extractPage(new TextDecoder(charset).decode(moved.body), moved.url);
+            if (doc.replacement && !doc.movedOffOrigin && !new URL(doc.replacement).hash &&
+                new URL(doc.replacement).origin === initialUrl.origin) {
+              documentMove = doc.replacement;
+              continue;
+            }
+            if (!doc.movedOffOrigin && !doc.replacement && !doc.hasUrlSelectedPanels && !doc.hasDeferredText && hasBody(doc) &&
+                /privacy|terms|agreement|协议|条款|隐私/iu.test(doc.title) && doc.paragraphs.some(p => p.text.length >= 100)) return doc;
+            if (!hasBody(doc) && !doc.movedOffOrigin && !doc.hasUrlSelectedPanels && !doc.rewritesVisibleText) {
+              // Load the already validated bytes under their real URL in the same
+              // isolated context. Both navigations share its time and resource limits.
+              source = target;
+              initialPage = doc;
+              shell = true;
+              inlineRewrite = false;
+              beforeRewrite = undefined;
+              initialParagraphs = undefined;
+              documentMove = undefined;
+              lastProse = undefined;
+              lastResourceAt = Date.now();
+              // The aborted navigation can still commit Chromium's local error page.
+              // Close that tab before loading the verified document in a fresh one.
+              await page.close();
+              page = await context.newPage();
+              await page.route(u => u.href === target, async route => {
+                if (!route.request().isNavigationRequest() || route.request().method() !== 'GET' ||
+                    route.request().frame() !== page.mainFrame()) { await route.abort(); return; }
+                await route.fulfill({status: 200, body: moved.body, headers: {...moved.renderHeaders,
+                  'content-type': moved.contentType, 'content-security-policy':
+                    [moved.renderHeaders?.['content-security-policy'], policy].filter(Boolean).join(', ')}});
+              }, {times: 1});
+              await page.goto(target, {waitUntil: 'commit', timeout: limits.documentFetchTimeoutMs});
+              continue;
+            }
+          }
+        }
+        throw new ReadError('TEXT_UNAVAILABLE', initial.url, documentMove);
+      }
       if (proposedSource) throw new ReadError('TEXT_UNAVAILABLE', initial.url, undefined, proposedSource);
       const html = await page.evaluate(max => {
         const root = document.documentElement;
@@ -141,10 +199,18 @@ export async function renderPage(initial: WebResource, parent: AbortSignal, read
               !regionAncestors.has(node) && getComputedStyle(node).display === 'none') copies[i].setAttribute('hidden', '');
         }
         return copy.outerHTML;
-      }, limits.maxResponseBytes);
+      }, limits.maxResponseBytes).catch(error => {
+        if (documentMove || proposedSource) return null;
+        throw error;
+      });
+      if (documentMove || proposedSource) continue;
       if (html === null || Buffer.byteLength(html) > limits.maxResponseBytes) throw new ReadError('TEXT_UNAVAILABLE');
-      const result = extractPage(html, initial.url, true);
-      const stillMounting = initialPage.awaitingPublishedProse && result.paragraphs.every(p => p.text.length < 40);
+      const result = extractPage(html, source, true);
+      // Navigation and the copyright footer can finish loading before the agreement.
+      const footerOnly = shell && result.paragraphs.some(p => /©|版权所有/u.test(p.text)) &&
+        result.paragraphs.every(p => /©|版权所有/u.test(p.text) || /^(?:获取数据失败|network error)[！!.。]?$/iu.test(p.text.trim()) ||
+          !/[。！？]|[.!?](?:\s|$)/u.test(p.text));
+      const stillMounting = footerOnly || initialPage.awaitingPublishedProse && result.paragraphs.every(p => p.text.length < 40);
       let switchedPanel = true;
       if (initialParagraphs) {
         const current = compact(result.paragraphs.map(p => p.text).join(''));
@@ -154,17 +220,20 @@ export async function renderPage(initial: WebResource, parent: AbortSignal, read
           result.paragraphs.some(p => compact(p.text).length >= 60 && !old.includes(compact(p.text)));
       }
       const rewritten = beforeRewrite === undefined || result.paragraphs.some(p =>
-        p.text.length >= 60 && !beforeRewrite.includes(p.text));
-      if (hasBody(result) && !stillMounting && !result.hasDeferredText && switchedPanel && rewritten) {
+        p.text.length >= 60 && !beforeRewrite?.includes(p.text));
+      const policyLanding = source === initial.url || (!result.replacement && !result.movedOffOrigin &&
+        /privacy|terms|agreement|协议|条款|隐私/iu.test(result.title) && result.paragraphs.some(p => p.text.length >= 100));
+      if (policyLanding && hasBody(result) && !stillMounting && !result.hasDeferredText && switchedPanel && rewritten) {
         const prose = JSON.stringify(result.paragraphs);
         if (prose !== lastProse) { lastProse = prose; unchangedSince = Date.now(); }
         else if (Date.now() - unchangedSince >= 450) return result;
       } else lastProse = undefined;
+      if (!lastProse && Date.now() - lastResourceAt >= limits.renderTimeoutMs) throw new ReadError('TEXT_UNAVAILABLE');
       // A shell may insert its only document frame after it runs. Keep frame
       // navigation disabled and read the same-origin HTML as inert text.
       if (!frameRead && !hasBody(result) && result.documentFrame && remaining > 0 && ++requests <= 64) {
         frameRead = true;
-        const frame = await read(result.documentFrame, network, remaining, initialUrl.origin);
+        const frame = await read(result.documentFrame, network, Math.min(remaining, limits.maxResponseBytes), initialUrl.origin);
         remaining -= frame.body.length;
         if (remaining >= 0 && new URL(frame.url).origin === initialUrl.origin &&
             /^text\/html(?:\s*;|$)/i.test(frame.contentType)) {
