@@ -28,7 +28,7 @@ function endpoint(id: string) {
   return '/api/analyses/' + encodeURIComponent(id);
 }
 
-function browserDocument(url: string, target?: string): Promise<BrowserReadResult | null> {
+function browserDocument(url: string, target?: string, proof?: {parent: string; token: string}): Promise<BrowserReadResult | null> {
   return new Promise(resolve => {
     const id = crypto.randomUUID();
     function finish(doc: BrowserReadResult | null) {
@@ -45,7 +45,7 @@ function browserDocument(url: string, target?: string): Promise<BrowserReadResul
     // virtualized sections. Keep the bridge alive for those same bounded steps.
     const timer = setTimeout(() => finish(null), target ? 200_000 : 90_000);
     window.addEventListener('message', receive);
-    window.postMessage({ type: 'toscan-read', id, url, target }, location.origin);
+    window.postMessage({ type: 'toscan-read', id, url, target, proof }, location.origin);
   });
 }
 
@@ -100,7 +100,7 @@ export function createHttpApi(origin = '', reader?: DocumentReader): AnalysisApi
       return answer;
     }
     try {
-      return await postAnswer(browserReadUrls.length ? { ...input, browserReadUrls } : input);
+      return await postAnswer(browserReadUrls.length ? { ...input, browserReadUrls, relatedRead: 'available' } : input);
     } catch (error) {
       if (!(error instanceof RequestError) || error.code !== 'BROWSER_READ_NEEDED') throw error;
       const read = reader?.read ?? browserDocument;
@@ -108,10 +108,10 @@ export function createHttpApi(origin = '', reader?: DocumentReader): AnalysisApi
       // Tabs from the same site share cookies and storage during application startup.
       // Keep their captures independent while allowing other sites to render concurrently.
       const pendingByOrigin = new Map<string, Promise<BrowserReadResult | null>>();
-      function capture(original: string, target?: string) {
+      function capture(original: string, target?: string, proof?: {parent: string; token: string}) {
         const origin = new URL(target ?? original).origin;
         const previous = pendingByOrigin.get(origin) ?? Promise.resolve(null);
-        const pending = previous.then(() => read(original, target)).catch(() => null);
+        const pending = previous.then(() => read(original, target, proof)).catch(() => null);
         pendingByOrigin.set(origin, pending);
         return pending;
       }
@@ -156,15 +156,27 @@ export function createHttpApi(origin = '', reader?: DocumentReader): AnalysisApi
       const payload = { ...confirmed, browserDocuments, ...(error.resumeToken && {resumeToken: error.resumeToken}) };
       const linked = new Set(browserDocuments.filter(d => new URL(d.url).origin === new URL(d.finalUrl).origin)
         .flatMap(d => (d.links ?? []).filter(l => new URL(l.url).origin === new URL(d.url).origin).map(l => l.url)));
-      if (!linked.size) return postAnswer(payload);
       try {
+        if (!requested.length) throw error;
         return await postAnswer({ ...payload, relatedRead: 'available' });
       } catch (related) {
         if (!(related instanceof RequestError) || related.code !== 'BROWSER_READ_NEEDED' || !related.resumeToken) throw related;
         const extra: BrowserDocument[] = [];
         for (const address of new Set(related.urls)) {
-          if (!linked.has(address) || urls.includes(address)) continue;
-          const doc = await capture(address, address);
+          if (urls.includes(address) || extra.length >= 2 || URL.parse(address)?.protocol !== 'https:') continue;
+          let proof;
+          if (!linked.has(address)) {
+            for (const parent of browserReadUrls) {
+              if (new URL(parent).origin !== new URL(address).origin) continue;
+              const candidate = {parent, token: related.resumeToken};
+              const response = await fetch(origin + '/api/attachment-check', {method: 'POST',
+                credentials: origin ? 'include' : 'same-origin', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({...candidate, url: address})});
+              if (response.status === 204) { proof = candidate; break; }
+            }
+            if (!proof) continue;
+          }
+          const doc = await capture(address, address, proof);
           if (doc && 'text' in doc && doc.url === address && doc.finalUrl === address &&
               new TextEncoder().encode(doc.text).length <= maxBrowserTextBytes) extra.push(doc);
         }

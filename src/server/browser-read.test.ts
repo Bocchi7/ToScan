@@ -40,6 +40,7 @@ test('three individually valid browser captures arrive intact in one HTTP submis
   const result = await api.create({ ...body, urls });
   assert.deepEqual(result.gaps, []);
   assert.deepEqual(received, documents.map(doc => doc.text.trim()));
+  assert.deepEqual(result.documentReads, urls.map(url => ({url, status: 'browser'})));
   assert.deepEqual(urls.map(url => attempts.get(url)), [1, 2, 1]);
   assert.equal(maxActiveReads, 1);
 });
@@ -57,6 +58,7 @@ test('a mixed batch retries only a transport failure and preserves the blocked r
   const result = await service.create({ ...body, urls });
   assert.ok(result.ok);
   assert.deepEqual(result.value.answer.gaps, [{ code: 'BLOCKED_URL', url: urls[2] }]);
+  assert.deepEqual(result.value.answer.documentReads, urls.map((url,i) => ({url, status: i === 2 ? 'failed' : 'backend'})));
   assert.deepEqual(reads, [...urls, urls[1]]);
 });
 
@@ -216,7 +218,7 @@ test('blocked, unauthenticated and unrelated sources cannot be replaced by suppl
   }
 });
 
-test('related capture requires a discovered link and an eligible public read on the same origin', async t => {
+for (const direct of [false, true]) test('related capture requires a discovered link and an eligible public read; direct parent = ' + direct, async t => {
   const related = url + '/appendix';
   const outside = 'https://other.example/appendix';
   const blocked = url + '/blocked';
@@ -234,6 +236,7 @@ test('related capture requires a discovered link and an eligible public read on 
       documentId: doc.id, paragraphId: doc.paragraphs[0].id, quote: 'Your data remains yours.',
     }] }], gaps: [] };
   }, async address => {
+    if (direct && address === url) return {url, title: 'Policy', links, paragraphs: [{id:'p1', section:null, text:parent.text}]};
     if (address === blocked) throw new ReadError('BLOCKED_URL');
     throw new ReadError('TEXT_UNAVAILABLE', address);
   });
@@ -246,9 +249,19 @@ test('related capture requires a discovered link and an eligible public read on 
     return address === url ? parent : appendix;
   } });
   const response = await api.create(body);
-  assert.deepEqual(captures, [url, related]);
+  assert.deepEqual(captures, direct ? [related] : [url, related]);
   assert.deepEqual(response.sources.map(source => source.url), [related]);
   assert.ok(response.gaps.some(g => g.code === 'BLOCKED_URL'));
+  if (direct) {
+    const retry = await service.create({...body, browserReadUrls:[url], relatedRead:'available'});
+    assert.ok(!retry.ok && retry.code === 'BROWSER_READ_NEEDED' && retry.resumeToken);
+    const token = retry.resumeToken;
+    assert.equal(service.confirmsAttachment(token, url, related), true);
+    assert.equal(service.confirmsAttachment(token, url, related, 'another-session'), false);
+    for (const target of [blocked, outside, url + '/not-listed'])
+      assert.equal(service.confirmsAttachment(token, url, target), false);
+    assert.equal(service.confirmsAttachment(token, url + '/other-policy', related), false);
+  }
   assert.deepEqual(await service.create({ ...body, relatedRead: 'complete', browserDocuments: [parent, appendix] }),
     { ok: false, code: 'INVALID_INPUT' });
 });

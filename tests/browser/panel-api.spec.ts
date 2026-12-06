@@ -80,7 +80,8 @@ test('panel retries only selected, authorized URLs and preserves the analysis wh
     });
     const input = { urls: [url], question: 'Who can see my profile?', consentToModel: true as const };
     expect((await api.create(input)).analysisId).toBe('a1');
-    expect(posts).toEqual([{ ...input, browserReadUrls: [url] }, { ...input, browserDocuments: [], resumeToken: 'turn-token' }]);
+    expect(posts).toEqual([{ ...input, browserReadUrls: [url], relatedRead: 'available' },
+      { ...input, browserDocuments: [], resumeToken: 'turn-token', relatedRead: 'available' }]);
     expect(reads).toEqual([url]);
   } finally {
     globalThis.fetch = fetch;

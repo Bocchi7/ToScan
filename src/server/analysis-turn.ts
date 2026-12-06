@@ -189,6 +189,13 @@ export async function analyzeTurn(record: Conversation, question: string, urls: 
   for (const url of urls) {
     const result = await load(url);
     if (result) seedResults.push(result);
+    if (result?.ok && !result.material.document.readBy &&
+        new URL(url).protocol === 'https:' && new URL(result.material.document.url).origin === new URL(url).origin) {
+      for (const candidate of result.material.candidates) {
+        if (!urls.includes(candidate.url) && new URL(candidate.url).origin === new URL(url).origin)
+          related.add(candidate.url);
+      }
+    }
     documentReads.push({url, status: result?.ok ? result.material.document.readBy ?? 'backend' : 'failed'});
   }
   if (requested.length) throw new BrowserReadNeeded(requested, targets, proposals, seedReads);
