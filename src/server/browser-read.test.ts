@@ -215,3 +215,63 @@ test('blocked, unauthenticated and unrelated sources cannot be replaced by suppl
       assert.deepEqual(await service.create({ ...body, browserDocuments: [bad] }), { ok: false, code: 'INVALID_INPUT' });
   }
 });
+
+test('related capture requires a discovered link and an eligible public read on the same origin', async t => {
+  const related = url + '/appendix';
+  const outside = 'https://other.example/appendix';
+  const blocked = url + '/blocked';
+  const links = [related, outside, blocked].map(address => ({ url: address, label: 'Appendix' }));
+  const parent = { ...capture, text: capture.text + 'Appendix', links };
+  const appendix = { ...capture, url: related, finalUrl: related };
+  const service = createService(async (input, tools) => {
+    const seed = input.seedResults[0];
+    assert.ok(seed.ok);
+    const results = await tools.readRelated(seed.material.candidates.map(c => c.id));
+    const item = results[0];
+    if (!('result' in item) || !item.result.ok) return { findings: [], gaps: [] };
+    const doc = item.result.material.document;
+    return { findings: [{ section: 'impact', text: 'Rights', citations: [{
+      documentId: doc.id, paragraphId: doc.paragraphs[0].id, quote: 'Your data remains yours.',
+    }] }], gaps: [] };
+  }, async address => {
+    if (address === blocked) throw new ReadError('BLOCKED_URL');
+    throw new ReadError('TEXT_UNAVAILABLE', address);
+  });
+  const app = buildApp({ analysisService: service });
+  t.after(async () => { await app.close(); service.close(); });
+  const address = await app.listen({port: 0, host: '127.0.0.1'});
+  const captures: string[] = [];
+  const api = createHttpApi(address, { authorize: async selected => selected, read: async address => {
+    captures.push(address);
+    return address === url ? parent : appendix;
+  } });
+  const response = await api.create(body);
+  assert.deepEqual(captures, [url, related]);
+  assert.deepEqual(response.sources.map(source => source.url), [related]);
+  assert.ok(response.gaps.some(g => g.code === 'BLOCKED_URL'));
+  assert.deepEqual(await service.create({ ...body, relatedRead: 'complete', browserDocuments: [parent, appendix] }),
+    { ok: false, code: 'INVALID_INPUT' });
+});
+
+test('a sharing question reads the disclosure appendix linked from the selected policy before analysis', async t => {
+  const attachment = url + '/recipients';
+  const link = { url: attachment, label: '与第三方共享个人信息清单' };
+  const parent = { ...capture, text: capture.text + link.label, links: [link] };
+  const service = createService(async input => {
+    assert.equal(input.seedResults.length, 1);
+    assert.deepEqual(input.knownMaterials.map(m => m.document.url), [attachment]);
+    return {findings: [], gaps: []};
+  }, async address => { throw new ReadError('TEXT_UNAVAILABLE', address); });
+  const app = buildApp({analysisService: service});
+  t.after(async () => { await app.close(); service.close(); });
+  const address = await app.listen({port: 0, host: '127.0.0.1'});
+  const reads: string[] = [];
+  const api = createHttpApi(address, {authorize: async selected => selected, read: async source => {
+    reads.push(source);
+    return source === url ? parent : { ...capture, url: source, finalUrl: source, text: capture.text + '\n使用目的：使用媒体偏好来选择播放应用。' };
+  }});
+  const result = await api.create({...body, question: '我的偏好会共享给谁？'});
+  assert.deepEqual(reads, [url, attachment]);
+  assert.deepEqual(result.gaps, []);
+  assert.equal(result.citations[0].quote, '使用目的：使用媒体偏好来选择播放应用。');
+});

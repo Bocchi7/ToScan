@@ -44,7 +44,7 @@ export function buildApp({ analysisService, secureCookies = false }: AppOptions)
   app.get('/api/health', async () => ({ status: 'ok' }));
 
   // The text limit applies per document. Leave bounded transport space for JSON escaping and link metadata.
-  const bodyLimit = 8 * maxBrowserTextBytes * Math.max(config.limits.maxInitialUrls, config.limits.maxAdditionalUrls);
+  const bodyLimit = 8 * maxBrowserTextBytes * config.limits.maxNewUrlsPerTurn;
   app.post<{ Body: CreateAnalysisRequest }>('/api/analyses', { bodyLimit }, async (request, reply) => {
     const result = await analysisService.create(request.body, request.cookies[sessionCookie]);
     if (!result.ok) return sendResult(reply, result, 201);

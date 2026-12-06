@@ -133,7 +133,24 @@ export function createHttpApi(origin = '', reader?: DocumentReader): AnalysisApi
         new TextEncoder().encode(d.text).length <= maxBrowserTextBytes);
       const urls = selected.map(original => sources.get(new URL(original).href) ?? original);
       const confirmed = 'urls' in input ? { ...input, urls } : { ...input, additionalUrls: urls };
-      return post<AnswerResponse>(url, { ...confirmed, browserDocuments, ...(error.resumeToken && {resumeToken: error.resumeToken}) });
+      const payload = { ...confirmed, browserDocuments, ...(error.resumeToken && {resumeToken: error.resumeToken}) };
+      const linked = new Set(browserDocuments.filter(d => new URL(d.url).origin === new URL(d.finalUrl).origin)
+        .flatMap(d => (d.links ?? []).filter(l => new URL(l.url).origin === new URL(d.url).origin).map(l => l.url)));
+      if (!linked.size) return post<AnswerResponse>(url, payload);
+      try {
+        return await post<AnswerResponse>(url, { ...payload, relatedRead: 'available' });
+      } catch (related) {
+        if (!(related instanceof RequestError) || related.code !== 'BROWSER_READ_NEEDED' || !related.resumeToken) throw related;
+        const extra: BrowserDocument[] = [];
+        for (const address of new Set(related.urls)) {
+          if (!linked.has(address) || urls.includes(address)) continue;
+          const doc = await capture(address, address);
+          if (doc && 'text' in doc && doc.url === address && doc.finalUrl === address &&
+              new TextEncoder().encode(doc.text).length <= maxBrowserTextBytes) extra.push(doc);
+        }
+        return post<AnswerResponse>(url, { ...payload, relatedRead: 'complete', resumeToken: related.resumeToken,
+          browserDocuments: [...browserDocuments, ...extra] });
+      }
     }
   }
 

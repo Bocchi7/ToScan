@@ -1,3 +1,4 @@
+import { AnalysisContinuation } from '../analysis/errors.ts';
 import type { Analyze, AnalysisInput, DraftAnswer, Material, ReadResult, RelatedResult } from '../analysis/contracts.ts';
 import type { AnswerResponse, BrowserReadOptions, CitationRef, Gap } from '../contracts.ts';
 import type { PageReader } from './page-reader.ts';
@@ -48,7 +49,7 @@ function verifyAnswer(id: string, draft: DraftAnswer, materials: Map<string, Mat
 type PageOutcome = { page: Awaited<ReturnType<PageReader>> } | { error: unknown };
 export type SeedReads = Map<string, PageOutcome>;
 
-export class BrowserReadNeeded extends Error {
+export class BrowserReadNeeded extends AnalysisContinuation {
   readonly urls: string[];
   readonly targets: Record<string,string>;
   readonly proposals: Record<string,string>;
@@ -78,14 +79,21 @@ export async function analyzeTurn(record: Conversation, question: string, urls: 
   let renderAttempts = 0;
   let relatedRenderAttempts = 0;
   const seedReads: SeedReads = new Map();
+  const related = new Set<string>();
+  for (const parent of browser.browserDocuments ?? []) {
+    if (!urls.includes(parent.url) || new URL(parent.url).origin !== new URL(parent.finalUrl).origin) continue;
+    for (const link of parent.links ?? []) {
+      if (new URL(link.url).origin === new URL(parent.url).origin && !urls.includes(link.url)) related.add(link.url);
+    }
+  }
   async function readUrl(url: string): Promise<PageOutcome> {
     try {
-      const browserAvailable = urls.includes(url) && (browser.browserReadUrls?.includes(url) ||
+      const browserAvailable = (browser.relatedRead && related.has(url)) || urls.includes(url) && (browser.browserReadUrls?.includes(url) ||
         browser.browserDocuments?.some(doc => doc.url === url));
       const claimRender = urls.includes(url)
         ? () => renderAttempts++ < limits.maxRenderAttempts
         : () => relatedRenderAttempts++ < Math.min(limits.maxRenderAttempts, limits.maxLookupRounds);
-      const page = await read(url, signal, claimRender, browserAvailable);
+      const page = await read(url, signal, claimRender, !!browserAvailable);
       return { page };
     } catch (error) { return { error }; }
   }
@@ -114,8 +122,15 @@ export async function analyzeTurn(record: Conversation, question: string, urls: 
         page = outcome.page;
       } catch (error) {
         signal.throwIfAborted();
-        if (!urls.includes(url) || !(error instanceof ReadError) || error.browserSource !== url ||
+        const linked = !!browser.relatedRead && related.has(url);
+        if ((!urls.includes(url) && !linked) || !(error instanceof ReadError) || error.browserSource !== url ||
             (!url.startsWith('https://') && !error.browserTarget?.startsWith('https://'))) throw error;
+        if (linked && (!['TEXT_UNAVAILABLE', 'FETCH_FAILED'].includes(error.code) || error.proposedSource ||
+            (error.browserTarget && error.browserTarget !== url))) throw error;
+        if (linked && browser.relatedRead === 'available') {
+          requested.push(url);
+          seedReads.set(url, { error });
+        }
         if (browser.browserReadUrls?.includes(url)) requested.push(url);
         if (error.proposedSource) {
           proposals[url] = error.proposedSource;
@@ -176,6 +191,33 @@ export async function analyzeTurn(record: Conversation, question: string, urls: 
   }
   if (requested.length) throw new BrowserReadNeeded(requested, targets, proposals, seedReads);
   const input = { question, history: record.history, knownMaterials: [...record.materials.values()], seedResults };
+  if (browser.relatedRead === 'complete' && resumed) {
+    for (const doc of browser.browserDocuments ?? []) {
+      if (!related.has(doc.url) || !resumed.has(doc.url) || ![...candidates.values()].includes(doc.url)) continue;
+      seedReads.set(doc.url, resumed.get(doc.url)!);
+      const result = await load(doc.url);
+      if (result?.ok) input.knownMaterials.push(result.material);
+    }
+  }
+  let disclosure: Material | undefined;
+  // A named disclosure appendix directly answers where information is sent.
+  // Read one explicit document link before spending lookup slots on general policies.
+  if (/共享|泄[露漏]|分享给|提供给|share[ds]? (?:with|my)|data recipients/i.test(question)) {
+    const attachment = seedResults.flatMap(result => result.ok ? result.material.candidates : [])
+      .find(link => /(?:共享|对外提供|接收方).{0,20}(?:清单|列表)|(?:list of (?:data )?recipients)/i.test(link.label)
+        && !urls.includes(link.url));
+    if (attachment) {
+      disclosure = byUrl.get(attachment.url);
+      if (!disclosure) {
+        const result = await load(attachment.url);
+        if (result?.ok) {
+          disclosure = result.material;
+          input.knownMaterials.push(disclosure);
+        }
+      }
+      if (requested.length) throw new BrowserReadNeeded(requested, targets, proposals, seedReads);
+    }
+  }
   const draft = materials.size ? await analyze(input, {
     signal,
     async readRelated(ids) {
@@ -187,10 +229,20 @@ export async function analyzeTurn(record: Conversation, question: string, urls: 
         const result = await load(url, allowNew);
         results.push(result ? { candidateId, result } : { candidateId, code: 'BUDGET_EXHAUSTED' });
       }
+      if (requested.length) throw new BrowserReadNeeded(requested, targets, proposals, seedReads);
       return results;
     },
   }) : { findings: [], gaps: [] };
   signal.throwIfAborted();
+  // Keep a matching source passage available even when the generated summary
+  // cites only the parent policy. An excerpt does not establish a broader use.
+  if (disclosure && !draft.findings.some(f => f.citations.some(ref => ref.documentId === disclosure!.document.id))) {
+    const terms = question.match(/偏好|浏览记录|搜索记录|位置信息|手机号|通讯录|设备标识|preferences|browsing history|search history/gi) ?? [];
+    const passage = disclosure.document.paragraphs.find(p => p.text.length >= 12 && p.text.length <= 360 &&
+      terms.some(term => p.text.toLowerCase().includes(term.toLowerCase())));
+    if (passage) draft.findings.push({ section: 'conditions', text: '关联清单原文：“' + passage.text + '”',
+      citations: [{documentId: disclosure.document.id, paragraphId: passage.id, quote: passage.text}] });
+  }
   const answer = verifyAnswer(record.id, draft, materials, gaps);
   return { answer, materials, byUrl };
 }

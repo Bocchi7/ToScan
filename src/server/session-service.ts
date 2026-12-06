@@ -36,11 +36,12 @@ function validate(body: unknown, first: boolean, limits: Limits) {
   }
   const wanted = fields.browserReadUrls ?? [];
   const docs = fields.browserDocuments ?? [];
-  if (!Array.isArray(wanted) || !Array.isArray(docs) || wanted.length > urls.size || docs.length > urls.size ||
+  if (!Array.isArray(wanted) || !Array.isArray(docs) || wanted.length > urls.size || docs.length > (fields.relatedRead === 'complete' ? limits.maxNewUrlsPerTurn : urls.size) ||
       (wanted.length && docs.length) || wanted.some(u => !urls.has(u))) return;
   const browserDocuments: BrowserDocument[] = [];
   for (const doc of docs) {
-    if (!doc || !urls.has(doc.url) || browserDocuments.some(d => d.url === doc.url) ||
+    if (!doc || typeof doc.url !== 'string' || (!urls.has(doc.url) &&
+        !(fields.relatedRead === 'complete' && doc.url === doc.finalUrl && parseWebUrl(doc.url)?.protocol === 'https:')) || browserDocuments.some(d => d.url === doc.url) ||
         typeof doc.finalUrl !== 'string' || doc.finalUrl.length > limits.maxUrlLength ||
         (!parseWebUrl(doc.finalUrl) || (new URL(doc.finalUrl).origin !== new URL(doc.url).origin &&
           !(doc.authorizedRedirect === true && doc.finalUrl.startsWith('https://')))) || !doc.finalUrl.startsWith('https://') ||
@@ -63,14 +64,15 @@ function validate(body: unknown, first: boolean, limits: Limits) {
       ...(doc.authorizedRedirect === true && { authorizedRedirect: true }) });
   }
   const resumeToken = typeof fields.resumeToken === 'string' && !wanted.length ? fields.resumeToken : undefined;
-  return { question, urls: [...urls], browserReadUrls: wanted, browserDocuments, resumeToken };
+  const relatedRead: BrowserReadOptions['relatedRead'] = fields.relatedRead === 'available' || fields.relatedRead === 'complete' ? fields.relatedRead : undefined;
+  return { question, urls: [...urls], browserReadUrls: wanted, browserDocuments, resumeToken, relatedRead };
 }
 
 export function createService(analyze: Analyze, read: PageReader, limits = config.limits): AnalysisService & { close(): void } {
   const sessions = new Map<string, Session>();
   const active = new Set<AbortController>();
   const retries = new Map<string, {sid?: string; recordId?: string; revision: number; question: string;
-    reads: SeedReads; timer: NodeJS.Timeout}>();
+    reads: SeedReads; selected: string[]; requested: string[]; timer: NodeJS.Timeout}>();
   function discard(token: string) {
     clearTimeout(retries.get(token)?.timer);
     retries.delete(token);
@@ -118,10 +120,13 @@ export function createService(analyze: Analyze, read: PageReader, limits = confi
       const token = request.resumeToken;
       const entry = token && retries.get(token);
       if (token && entry && entry.sid === sid && entry.recordId === recordId &&
-          entry.revision === record.history.length && entry.question === request.question) {
+          entry.revision === record.history.length && entry.question === request.question &&
+          (request.relatedRead !== 'complete' || JSON.stringify(entry.selected) === JSON.stringify(request.urls))) {
         resumed = entry.reads;
         discard(token);
       }
+      if (request.browserDocuments?.some(doc => !request.urls.includes(doc.url) &&
+          !(resumed && entry && entry.requested.includes(doc.url)))) return fail('INVALID_INPUT');
       const result = await Promise.race([aborted, analyzeTurn(record, request.question, request.urls, signal, analyze, read, limits, request, resumed)]);
       signal.throwIfAborted();
       record.materials = result.materials;
@@ -137,7 +142,7 @@ export function createService(analyze: Analyze, read: PageReader, limits = confi
         if (retries.size >= 16 && !oldest.done) discard(oldest.value);
         const resumeToken = randomUUID();
         const timer = setTimeout(() => discard(resumeToken), 240_000).unref();
-        retries.set(resumeToken, {sid, recordId, revision: record.history.length, question: request.question, reads: error.seedReads, timer});
+        retries.set(resumeToken, {sid, recordId, revision: record.history.length, question: request.question, reads: error.seedReads, selected: request.urls, requested: error.urls, timer});
         return { ok: false as const, code: 'BROWSER_READ_NEEDED' as const, urls: error.urls, resumeToken,
           ...(Object.keys(error.targets).length && { targets: error.targets }),
           ...(Object.keys(error.proposals).length && { proposals: error.proposals }) };
