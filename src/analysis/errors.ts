@@ -1,3 +1,6 @@
+/** A tool needs a client-side continuation before the model can use its result. */
+export class AnalysisContinuation extends Error {}
+
 export type AnalysisErrorCode =
   | 'INVALID_CONFIG' | 'INPUT_TOO_LONG' | 'NO_MATERIALS'
   | 'MODEL_REQUEST_FAILED' | 'MODEL_TIMEOUT' | 'MODEL_RESPONSE_INVALID'

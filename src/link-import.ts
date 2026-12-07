@@ -9,6 +9,14 @@ export function parseWebUrl(value: string): URL | undefined {
   }
 }
 
+// Browser capture is always HTTPS. Keep the submitted URL as the document key.
+export function secureCaptureUrl(value: string): URL | undefined {
+  const url = parseWebUrl(value);
+  if (!url || (url.protocol === 'http:' && url.port)) return;
+  url.protocol = 'https:';
+  return url;
+}
+
 export function reviewLinks(rows: string[]) {
   const urls: string[] = [];
   const invalid: number[] = [];

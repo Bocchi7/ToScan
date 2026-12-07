@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { Citation, Source } from '../../src/contracts.ts';
 import { parseWebUrl, reviewLinks } from '../../src/link-import.ts';
-import { errorCode, requestMessage } from './api.ts';
+import { errorCode, requestMessage, workspaceReadUrls } from './api.ts';
 import type { AnalysisApi } from './api.ts';
 import { AnswerView } from './AnswerView.tsx';
 import { EvidencePane } from './EvidencePane.tsx';
@@ -36,6 +36,17 @@ export function App({ api, mockControls, feedbackUrl, storageKey, linkPicker }: 
 
   useEffect(() => {
     if (initial.imported) history.replaceState(history.state, '', location.pathname + location.search);
+    if (!initial.imported?.urls.length || initial.imported.error) return;
+    const imported = initial.imported.urls;
+    function showReadAccess() {
+      const allowed = workspaceReadUrls();
+      const missing = imported.filter(url => !allowed.includes(new URL(url).href)).length;
+      setImportNotice(missing ? `有 ${missing} 条导入链接仅能由后端读取。若需扩展补读，请返回扩展，授权对应网站后重新导入。` : '');
+    }
+    const observer = new MutationObserver(showReadAccess);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-toscan-browser-read'] });
+    showReadAccess();
+    return () => observer.disconnect();
   }, [initial]);
 
   useEffect(() => {

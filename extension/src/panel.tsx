@@ -5,19 +5,16 @@ import { parseWebUrl } from '../../src/link-import.ts';
 import { App } from '../../web/src/App.tsx';
 import { createHttpApi } from '../../web/src/api.ts';
 import { collect } from './collect.ts';
+import { authorize } from './authorize.ts';
+import { requestDestination } from './browser-read.ts';
 import { highlightSelection, readPageSelection } from './highlight.ts';
 import '../../web/src/styles.css';
 import './panel.css';
 
 declare const __TOSCAN_WEB_ORIGIN__: string;
-async function authorize(urls: string[]) {
-  const secure = urls.map(value => new URL(value)).filter(url => url.protocol === 'https:');
-  const origins = [...new Set(secure.map(url => url.origin + '/*'))];
-  if (!origins.length || !await chrome.permissions.request({ origins }).catch(() => false)) return [];
-  return secure.map(url => url.href);
-}
 const api = createHttpApi(__TOSCAN_WEB_ORIGIN__, {
   authorize,
+  confirmDestination: requestDestination,
   read: (url, target) => chrome.runtime.sendMessage({ type: 'panel-capture', url, target }),
 });
 type Scan = { tabId: number; result: NonNullable<Awaited<ReturnType<typeof collect>>>; documents: string[] };
