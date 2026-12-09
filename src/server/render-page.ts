@@ -240,6 +240,7 @@ export async function renderPage(initial: WebResource, parent: AbortSignal, read
       const footerOnly = shell && result.paragraphs.some(p => /©|版权所有/u.test(p.text)) &&
         result.paragraphs.every(p => /©|版权所有/u.test(p.text) || /^(?:获取数据失败|network error)[！!.。]?$/iu.test(p.text.trim()) ||
           !/[。！？]|[.!?](?:\s|$)/u.test(p.text));
+      const stillMounting = footerOnly || initialPage.awaitingPublishedProse && result.paragraphs.every(p => p.text.length < 40);
       let switchedPanel = true;
       if (initialParagraphs) {
         const current = compact(result.paragraphs.map(p => p.text).join(''));
@@ -252,7 +253,7 @@ export async function renderPage(initial: WebResource, parent: AbortSignal, read
         p.text.length >= 60 && !beforeRewrite?.includes(p.text));
       const policyLanding = source === initial.url || (!result.replacement && !result.movedOffOrigin &&
         /privacy|terms|agreement|协议|条款|隐私/iu.test(result.title) && result.paragraphs.some(p => p.text.length >= 100));
-      if (policyLanding && assessment.state === 'readable' && !footerOnly && switchedPanel && rewritten) {
+      if (policyLanding && assessment.state === 'readable' && !stillMounting && switchedPanel && rewritten) {
         const prose = JSON.stringify(result.paragraphs);
         if (prose !== lastProse) { lastProse = prose; unchangedSince = Date.now(); }
         else if (Date.now() - unchangedSince >= 450) return result;

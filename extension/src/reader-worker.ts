@@ -65,7 +65,8 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
     if (!scope || scope.documentId !== sender.documentId || scope.turn !== m?.turn || scope.expires < Date.now()) return;
     if (m?.type === 'capture-linked' && scope.remaining > 0 && typeof m.url === 'string') {
       const source = secureCaptureUrl(m.url);
-      if (!source || source.protocol !== 'https:') return;
+      if (!source || source.protocol !== 'https:' || !scope.urls.includes(m.parent) ||
+          source.origin !== URL.parse(m.parent)?.origin || m.target !== m.url) return;
       scope.remaining--;
       await chrome.storage.session.set({ [storageKey]: scope });
       // A model-discovered URL is confirmed in the workbench even when the

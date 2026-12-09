@@ -243,3 +243,15 @@ test('does not return the default tab for a URL that switches documents', async 
   const read = createPageReader(async () => ({ url: address, contentType: 'text/html', body: Buffer.from(html) }));
   await expect(read(address, new AbortController().signal, () => false)).rejects.toMatchObject({ code: 'TEXT_UNAVAILABLE' });
 });
+
+test('an initially empty policy app waits past short intermediate text for published prose', async () => {
+  const paragraph = 'This agreement explains your right to withdraw consent and to request deletion of your personal information.';
+  const shell = '<title>Privacy policy</title><div id="app"></div><script src="/app.js"></script>';
+  const read = createPageReader(async address => ({url:address,
+    contentType: address === url ? 'text/html' : 'application/javascript',
+    body: Buffer.from(address === url ? shell :
+      'const app=document.querySelector("#app");app.innerHTML="<p>Preparing the latest edition.</p>";' +
+      'setTimeout(()=>app.innerHTML=' + JSON.stringify('<p>' + paragraph + '</p>') + ',1200);'),
+  }));
+  expect((await read(url, new AbortController().signal)).paragraphs.map(p => p.text)).toEqual([paragraph]);
+});

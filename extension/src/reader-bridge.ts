@@ -6,6 +6,9 @@ if (location.origin === __TOSCAN_WEB_ORIGIN__ && window === top) {
     document.documentElement.dataset.toscanBrowserRead = '[]';
     let submitted = new Set<string>();
     let turn = '';
+    const inFlight = new Set<string>();
+    const linkedParents = new Map<string, string>();
+    const capturedLinks = new Set<string>();
     const attempts = new Map<string, number>();
     let registered: Promise<boolean> = Promise.resolve(false);
     let remaining = 0;
@@ -28,6 +31,9 @@ if (location.origin === __TOSCAN_WEB_ORIGIN__ && window === top) {
       if (!event.isTrusted || !(event.target instanceof HTMLFormElement)) return;
       releasePermissions();
       attempts.clear();
+      inFlight.clear();
+      linkedParents.clear();
+      capturedLinks.clear();
       submitted = new Set([...event.target.querySelectorAll<HTMLInputElement>('input')].flatMap(el => {
         const url = URL.parse(el.value);
         return url && ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password && url.href.length <= 2048 ? [url.href] : [];
@@ -46,10 +52,20 @@ if (location.origin === __TOSCAN_WEB_ORIGIN__ && window === top) {
         return;
       }
       if (result?.kind !== 'permission-required') {
+        inFlight.delete(url);
         if (result?.text || result?.pdfUrl) attempts.set(url, 2);
+        if (submitted.has(url) && result?.text && URL.parse(result.finalUrl)?.origin === URL.parse(url)?.origin) {
+          for (const link of result.links ?? []) {
+            const destination = typeof link.url === 'string' && URL.parse(link.url);
+            if (destination && destination.protocol === 'https:' && destination.origin === new URL(url).origin)
+              linkedParents.set(destination.href, url);
+          }
+        }
         window.postMessage({ type: 'toscan-read-result', id, document: result }, location.origin);
         return;
       }
+      // Permission denial/expiry must not make the URL retryable and re-prompt.
+      attempts.set(url, 2);
       const request = result;
       const port = chrome.runtime.connect({ name: 'read-permission:' + request.id });
       let closed = false;
@@ -100,16 +116,40 @@ if (location.origin === __TOSCAN_WEB_ORIGIN__ && window === top) {
         return;
       }
       if (event.data?.type !== 'toscan-read') return;
-      const { url, id, target, related } = event.data;
+      const { url, id, target, related, proof } = event.data;
       if (typeof id !== 'string' || typeof url !== 'string') return;
       const requestTurn = turn;
       let result = null;
-      const selected = Date.now() < expires && submitted.has(url) && (attempts.get(url) ?? 0) < 2;
-      const linked = Date.now() < expires && related === true && remaining > 0 && !submitted.has(url);
-      if (selected) attempts.set(url, (attempts.get(url) ?? 0) + 1);
-      if (linked) remaining--;
+      const selected = Date.now() < expires && submitted.has(url) && !inFlight.has(url) && (attempts.get(url) ?? 0) < 2;
+      const parent = proof?.parent;
+      const destination = URL.parse(url);
+      let linked = Date.now() < expires && related === true && remaining > 0 && !submitted.has(url) &&
+        !capturedLinks.has(url) && target === url && typeof parent === 'string' && submitted.has(parent) &&
+        destination?.protocol === 'https:' && !destination.port && !destination.username && !destination.password &&
+        destination.origin === new URL(parent).origin;
+      if (!selected && !linked) {
+        // Do not release the lock of another request for this URL.
+        window.postMessage({ type: 'toscan-read-result', id, document: null }, location.origin);
+        return;
+      }
+      if (selected) {
+        inFlight.add(url);
+        attempts.set(url, (attempts.get(url) ?? 0) + 1);
+        if (target && URL.parse(target)?.origin !== new URL(url).origin) attempts.set(url, 2);
+      }
+      if (linked) {
+        remaining--;
+        capturedLinks.add(url);
+        if (linkedParents.get(url) !== parent) {
+          const confirmed = typeof proof?.token === 'string' &&
+            await fetch('/api/attachment-check', { method: 'POST', credentials: 'same-origin', redirect: 'error',
+              signal: AbortSignal.timeout(10_000), headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ token: proof.token, parent, url }) }).catch(() => null);
+          linked = !!confirmed && confirmed.status === 204 && requestTurn === turn && Date.now() < expires;
+        }
+      }
       if ((selected || linked) && await registered && requestTurn === turn) {
-        result = await chrome.runtime.sendMessage({ type: selected ? 'capture' : 'capture-linked', turn: requestTurn, url, target }).catch(() => null);
+        result = await chrome.runtime.sendMessage({ type: selected ? 'capture' : 'capture-linked', turn: requestTurn, url, target, parent }).catch(() => null);
       }
       deliver(id, url, requestTurn, result);
     });

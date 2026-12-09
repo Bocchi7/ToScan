@@ -249,19 +249,27 @@ for (const direct of [false, true]) test('related capture requires a discovered 
     return address === url ? parent : { ...appendix, url: address, finalUrl: address };
   } });
   const response = await api.create(body);
-  assert.deepEqual(captures, direct ? [related, outside] : [url, related, outside]);
+  assert.deepEqual(captures, direct ? [related] : [url, related]);
   assert.deepEqual(response.sources.map(source => source.url), [related]);
   assert.ok(response.gaps.some(g => g.code === 'BLOCKED_URL'));
-  if (direct) {
-    const retry = await service.create({...body, browserReadUrls:[url], relatedRead:'available'});
-    assert.ok(!retry.ok && retry.code === 'BROWSER_READ_NEEDED' && retry.resumeToken);
-    const token = retry.resumeToken;
-    assert.equal(service.confirmsAttachment(token, url, related), true);
-    assert.equal(service.confirmsAttachment(token, url, related, 'another-session'), false);
-    for (const target of [blocked, outside, url + '/not-listed'])
-      assert.equal(service.confirmsAttachment(token, url, target), false);
-    assert.equal(service.confirmsAttachment(token, url + '/other-policy', related), false);
-  }
+  const retry = await service.create({...body, relatedRead:'available',
+    ...(direct ? {browserReadUrls:[url]} : {browserDocuments:[parent]})});
+  assert.ok(!retry.ok && retry.code === 'BROWSER_READ_NEEDED' && retry.resumeToken);
+  const token = retry.resumeToken;
+  assert.equal(service.confirmsAttachment(token, url, related), direct);
+  assert.equal(service.confirmsAttachment(token, url, related, 'another-session'), false);
+  for (const target of [outside, blocked, url, url + '/not-listed'])
+    assert.equal(service.confirmsAttachment(token, url, target), false);
+  assert.equal(service.confirmsAttachment('invalid-token', url, related), false);
+  assert.equal(service.confirmsAttachment(token, url + '/other-policy', related), false);
+  const checked = await app.inject({method: 'POST', url: '/api/attachment-check', payload: {token, parent: url, url: related}});
+  // Browser-origin evidence must be verified against the extension's own cache,
+  // not trusted just because the web page uploaded a links array.
+  assert.equal(checked.statusCode, direct ? 204 : 404);
+  const missingParent = await app.inject({method: 'POST', url: '/api/attachment-check', payload: {token, url: related}});
+  assert.equal(missingParent.statusCode, 404);
+  await service.create({...body, relatedRead:'complete', resumeToken:token, browserDocuments:[parent, appendix]});
+  assert.equal(service.confirmsAttachment(token, url, related), false);
   assert.deepEqual(await service.create({ ...body, relatedRead: 'complete', browserDocuments: [parent, appendix] }),
     { ok: false, code: 'INVALID_INPUT' });
 });
@@ -318,14 +326,14 @@ test('a cross-site supplementary URL can request browser reading in its own foll
   assert.equal(modelCalls, 2);
 });
 
-test('a server-read root can request a cross-site related capture and reject an unrelated upload', async t => {
+test('a cross-site related link is tried on the server but cannot authorize browser capture', async t => {
   const extra = 'https://privacy.example.net/related';
   const reads: string[] = [];
   const service = createService(async (input, tools) => {
     const root = input.seedResults[0];
     assert.ok(root.ok);
     const [result] = await tools.readRelated([root.material.candidates[0].id]);
-    assert.ok('result' in result && result.result.ok);
+    assert.ok('result' in result && !result.result.ok);
     return { findings: [], gaps: [] };
   }, async address => {
     reads.push(address);
@@ -333,12 +341,9 @@ test('a server-read root can request a cross-site related capture and reject an 
     return { url, title: 'Terms', paragraphs: [{ id: 'p1', section: null, text: capture.text }], links: [{ url: extra, label: 'Related policy' }] };
   });
   t.after(() => service.close());
-  const paused = await service.create({ ...body, browserReadUrls: [url], relatedRead: 'available' });
-  assert.ok(!paused.ok && paused.code === 'BROWSER_READ_NEEDED');
-  assert.deepEqual(paused.urls, [extra]);
-  const completed = await service.create({ ...body, relatedRead: 'complete', resumeToken: paused.resumeToken,
-    browserDocuments: [{ ...capture, url: extra, finalUrl: extra }] });
+  const completed = await service.create({ ...body, browserReadUrls: [url], relatedRead: 'available' });
   assert.ok(completed.ok);
+  assert.ok(completed.value.answer.gaps.some(gap => 'url' in gap && gap.url === extra));
   assert.deepEqual(reads, [url, extra]);
   const forged = await service.create({ ...body, relatedRead: 'complete',
     browserDocuments: [{ ...capture, url: extra, finalUrl: extra }] });

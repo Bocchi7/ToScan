@@ -231,12 +231,19 @@ test('an imported workbench can authorize a new cross-site supplementary URL on 
   } finally { await env.close(); }
 });
 
-test('a server-requested related site is confirmed even if it was not an imported or submitted URL', async () => {
+test('a verified same-origin attachment is confirmed before browser reading', async () => {
+  const target = 'https://source.example/appendix';
   const env = await setup();
   try {
+    await env.context.route(target, route => route.fulfill({contentType: 'text/html', body:
+      '<title>Privacy policy</title><main><h1>Privacy policy</h1>' + Array.from({length: 4}, () => '<p>' + clause + '</p>').join('') + '</main>'}));
     const page = await env.context.newPage();
     await page.goto('http://localhost:5174/');
     await page.waitForFunction(() => document.documentElement.dataset.toscanBrowserReader === 'available');
+    await page.route('**/api/attachment-check', route => {
+      expect(route.request().postDataJSON()).toEqual({token: 'related-turn', parent: source, url: target});
+      return route.fulfill({status: 204});
+    });
     const posts: any[] = [];
     await page.route('**/api/analyses', route => {
       posts.push(route.request().postDataJSON());

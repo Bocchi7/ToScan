@@ -42,7 +42,7 @@ function validate(body: unknown, first: boolean, limits: Limits) {
   const browserDocuments: BrowserDocument[] = [];
   for (const doc of docs) {
     if (!doc || typeof doc.url !== 'string' || (!urls.has(doc.url) &&
-        !(fields.relatedRead === 'complete' && parseWebUrl(doc.url)?.protocol === 'https:')) || browserDocuments.some(d => d.url === doc.url) ||
+        !(fields.relatedRead === 'complete' && doc.url === doc.finalUrl && parseWebUrl(doc.url)?.protocol === 'https:')) || browserDocuments.some(d => d.url === doc.url) ||
         typeof doc.finalUrl !== 'string' || doc.finalUrl.length > limits.maxUrlLength ||
         (!parseWebUrl(doc.finalUrl) || (new URL(doc.finalUrl).origin !== new URL(doc.url).origin &&
           !(doc.authorizedRedirect === true && doc.finalUrl.startsWith('https://')))) || !doc.finalUrl.startsWith('https://') ||
@@ -182,6 +182,7 @@ export function createService(analyze: Analyze, read: PageReader, limits = confi
       const retry = retries.get(token);
       if (!retry || retry.sid !== sid || !retry.selected.includes(parent) || retry.selected.includes(url) ||
           !retry.requested.includes(url)) return false;
+      if (retry.recordId && owned(retry.recordId, sid)?.history.length !== retry.revision) return false;
       const source = parseWebUrl(parent);
       if (source?.protocol !== 'https:' || parseWebUrl(url)?.origin !== source.origin) return false;
       const result = retry.reads.get(parent);

@@ -33,7 +33,7 @@ function endpoint(id: string) {
   return '/api/analyses/' + encodeURIComponent(id);
 }
 
-function browserDocument(url: string, target?: string, related = false): Promise<BrowserReadResult | null> {
+function browserDocument(url: string, target?: string, related = false, proof?: {parent: string; token: string}): Promise<BrowserReadResult | null> {
   return new Promise(resolve => {
     const id = crypto.randomUUID();
     let permissionId: string | undefined;
@@ -84,7 +84,7 @@ function browserDocument(url: string, target?: string, related = false): Promise
     const timer = setTimeout(() => finish(null), target ? 230_000 : 150_000);
     window.addEventListener('message', receive);
     window.addEventListener('pagehide', cancel);
-    window.postMessage({ type: 'toscan-read', id, url, target, related }, location.origin);
+    window.postMessage({ type: 'toscan-read', id, url, target, related, proof }, location.origin);
   });
 }
 
@@ -140,18 +140,47 @@ export function createHttpApi(origin = '', reader?: DocumentReader): AnalysisApi
       });
       return answer;
     }
-    const read = reader?.read ?? browserDocument;
     let confirmed = input;
     let payload: object = { ...input, ...(browserReadUrls.length && { browserReadUrls }),
       ...(browserAvailable && { relatedRead: 'available' }) };
     const browserDocuments: BrowserDocument[] = [];
+    const capturedLinks = new Set<string>();
     const pendingByOrigin = new Map<string, Promise<BrowserReadResult | null>>();
-    function capture(original: string, target?: string, related = false) {
+    function capture(original: string, target?: string, related = false, token?: string) {
       if (readPermissionDeclined(original, target)) return Promise.resolve(null);
       attempted.add(original);
       const site = new URL(target ?? original).origin;
       const previous = pendingByOrigin.get(site) ?? Promise.resolve(null);
-      const pending = previous.then(() => read(original, target, related)).catch(() => null);
+      // Reserve before awaiting either verification or capture, so duplicate
+      // requests cannot consume both attachment slots or open parallel tabs.
+      if (related) {
+        if (!token || capturedLinks.has(original) || capturedLinks.size >= 2 || (target && target !== original))
+          return Promise.resolve(null);
+        capturedLinks.add(original);
+      }
+      const pending = previous.then(async () => {
+        let proof: {parent: string; token: string} | undefined;
+        if (related) {
+          const destination = secureCaptureUrl(original);
+          if (!destination || destination.port || destination.href !== original) return null;
+          for (const parent of browserReadUrls) {
+            if (new URL(parent).protocol !== 'https:' || new URL(parent).origin !== destination.origin) continue;
+            const observed = browserDocuments.some(doc => doc.url === parent && new URL(doc.finalUrl).origin === destination.origin &&
+              doc.links?.some(link => link.url === original));
+            if (!observed) {
+              try {
+                await request('/api/attachment-check', { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10_000),
+                  headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token, parent, url: original }) });
+              } catch { continue; }
+            }
+            proof = {parent, token: token!};
+            break;
+          }
+          if (!proof) return null;
+        }
+        return reader ? reader.read(original, related ? original : target, related)
+          : browserDocument(original, related ? original : target, related, proof);
+      }).catch(() => null);
       pendingByOrigin.set(site, pending);
       return pending;
     }
@@ -167,7 +196,7 @@ export function createHttpApi(origin = '', reader?: DocumentReader): AnalysisApi
         const hasRelated = requested.some(address => !roots.has(address));
         const docs = await Promise.all(requested.map(async original => {
           const proposal = error.proposals[original];
-          if (!proposal) return capture(original, error.targets[original], !roots.has(original));
+          if (!proposal) return capture(original, error.targets[original], !roots.has(original), error.resumeToken);
           const target = URL.parse(proposal);
           if (!roots.has(original) || !target || target.protocol !== 'https:' || target.username || target.password || !target.port ||
               target.origin === new URL(original).origin) return null;
