@@ -1,70 +1,100 @@
 # ToScan
 
-ToScan 帮你在使用服务或上传作品前读懂用户协议。粘贴协议链接，或用浏览器扩展勾选协议，然后提一个具体问题，例如“上传原创插画后，平台可以把它用于付费广告吗？”你可以点开回答引用的条款，核对适用条件，再决定是否上传。
+ToScan 是一个面向公开用户协议和隐私政策的问答工具。给出一份或多份协议链接，就可以围绕具体问题提问，例如「平台可以把我上传的原创作品用于付费广告吗？」回答中的引文可以点开，查看本轮实际读取的原文段落。
 
-## 本地运行
+- **网页工作台**支持粘贴多份协议链接、查看引文和继续追问。追问时可以补充新链接。
+- **Chrome 扩展**扫描当前页面已经显示的协议入口。需要先展开登录或注册弹窗时，展开后再打开侧边栏或重新扫描。勾选候选链接即可高亮页面上的对应元素，也可以直接打开原链接核对。
+- **协议读取**支持公开 HTML、纯文本和带文字层的 PDF。后端先尝试提取正文，必要时用独立的 Chromium 渲染动态页面。符合条件的读取失败可以由扩展补读，涉及新站点或跳转目标时界面会提示授权。缺少文字层的扫描件需要先做 OCR。
+- **证据核对**会在展示前检查引文是否出现在所指的原文段落中。核对失败的结论会被移除，无法读取或缺少材料的情况会在结果中列出。
 
-安装 Node.js 24 或更新版本。在仓库根目录复制 `.env.example` 为 `.env`，填写 `TOSCAN_MODEL_API_KEY`（或在服务端设置 `DEEPSEEK_API_KEY`）。当前模型适配器支持 `deepseek-flash`。仅在本机配置密钥，不将其放入扩展、网页或 Git。真实分析会调用模型服务并产生相应费用。
+## 从源码运行
+
+需要 **Node.js 24 或更高版本**和 npm。使用扩展时还需要支持侧边栏的 Chrome。如已克隆仓库，进入仓库根目录后从安装依赖开始。
 
 ```sh
+git clone https://github.com/Bocchi7/ToScan.git
+cd ToScan
 npm ci
 npx playwright install chromium
+```
+
+### 1. 配置模型
+
+复制 [环境变量示例](.env.example) 为仓库根目录下的 `.env`，再填写自己的 API 密钥。Windows PowerShell 可用 `Copy-Item .env.example .env`，macOS 或 Linux 可用 `cp .env.example .env`。已有 `.env` 时直接编辑。
+
+```dotenv
+TOSCAN_MODEL_PROVIDER=deepseek
+TOSCAN_MODEL_BASE_URL=https://api.deepseek.com
+TOSCAN_MODEL_API_KEY=在此填写你的密钥
+TOSCAN_MODEL_NAME=deepseek-flash
+```
+
+| 配置项 | 用途 |
+| --- | --- |
+| `TOSCAN_MODEL_API_KEY` | 服务端 API 密钥。留空时读取 `DEEPSEEK_API_KEY`。 |
+| `TOSCAN_MODEL_BASE_URL` | 模型 API 基址。通过兼容网关访问时填网关的 API 基址，例如 `http://localhost:3001/v1`。SDK 会追加 `/chat/completions`。 |
+| `TOSCAN_MODEL_PROVIDER`、`TOSCAN_MODEL_NAME` | 仓库当前支持 `deepseek` 和 `deepseek-flash` 这一组合。配置错误会在 API 启动时被拒绝。 |
+| `TOSCAN_MODEL_THINKING`、`TOSCAN_MODEL_REASONING_EFFORT` | 控制模型的思考开关和强度。 |
+| `TOSCAN_MODEL_TIMEOUT_MS`、`TOSCAN_MODEL_MAX_COMPLETION_TOKENS` | 可选，分别覆盖单次模型调用的超时和输出 token 上限。 |
+| `TOSCAN_DEBUG_LOG` | 设为 `1` 时，后端终端输出结构化诊断，包括读取阶段和耗时。 |
+
+将密钥保存在服务端 `.env`。`VITE_` 开头的变量用于前端或扩展构建，适合填写公开地址。整轮分析超时、网页读取预算、链接数量和会话有效期在 [运行配置](config/default.json) 中维护。
+
+### 2. 启动网页
+
+```sh
 npm run dev
 ```
 
-打开终端显示的 Vite 网页地址。粘贴公开协议链接，输入问题，点击“同意并分析”。点击回答中的引用可以回查当次读取的原文段落，也可继续追问或清除对话。网页通过 Vite 代理访问 `/api`，可用 `/api/health` 检查接线。
+开发命令同时启动 Vite 网页和 Fastify API。Vite 通过同一网页地址代理 `/api`。打开终端显示的网页地址，下文以 [http://127.0.0.1:5173/](http://127.0.0.1:5173/) 为例。
 
-网页和扩展侧边栏页眉的“问题反馈”默认打开本项目的 GitHub 新建 Issue 页面，预填问题类型、使用环境和复现步骤等填写提示；登录 GitHub 后可编辑并提交。反馈链接不附带当前对话或协议内容。可通过 `VITE_TOSCAN_FEEDBACK_URL` 改为其他反馈地址，留空使用默认入口。
+填入公开协议链接和问题，按 **Enter** 或点击 **同意并分析**。用 **Shift+Enter** 换行。分析完成后，点击引文即可定位到证据栏中的原文，后续可在同一对话里追问。
 
-协议读取支持 HTML、纯文本和带文字层的公开 PDF。PDF 沿用公网地址与响应大小校验，按页提取文本并保留页码，扫描图像暂不支持文字识别。HTML 只有加载提示或缺少正文时，后端会用临时 Chromium 运行页面脚本，再提取段落和关联链接。浏览器没有登录态，所需脚本和数据通过同一个公网读取器获取。每轮分析默认最多渲染三个页面，单页最长 15 秒；可在 `config/default.json` 的 `limits` 中调整。登录、需要交互或渲染后仍无正文的协议会作为材料缺口返回。
+提交时会将问题、相关协议材料和本次对话上下文发送给配置的模型服务。草稿和结果保存在当前标签页的会话存储中，后端在内存中保存会话和原文快照。后端重启或会话过期后，需要重新分析才能继续追问或回查快照。
 
-## 网页模拟联调
+如果网页能打开但分析请求失败，先访问 [API 健康检查](http://127.0.0.1:5173/api/health)。正常响应为 `{"status":"ok"}`。连不上网页时检查 Vite 的终端输出，健康检查失败时检查 API 的启动日志、模型配置和端口占用。
 
-```sh
-npm run dev:mock -- --port 5174 --strictPort
-```
+## 安装与使用 Chrome 扩展
 
-打开终端显示的地址。右上角可以切换完整答案、材料缺失、超时、对话失效和其他测试场景。模拟模式使用内置样例。`npm run dev` 和发布构建通过 HTTP 调用真实 API。
+保持网页和 API 运行。构建时将 `VITE_TOSCAN_WEB_URL` 指向实际使用的工作台源地址，浏览器中也使用同一个主机名和端口。
 
-## 打包扩展
-
-在 PowerShell 中设置目标网页地址后构建。将下面的网页地址换成终端实际显示的 Vite 地址。内测包填写部署站点地址。
+Windows PowerShell
 
 ```powershell
-$env:VITE_TOSCAN_WEB_URL = 'http://localhost:5173'
+$env:VITE_TOSCAN_WEB_URL = 'http://127.0.0.1:5173'
 npm run build:extension
 ```
 
-在 Chrome 或 Edge 的扩展管理页加载已解压的 `dist/extension/`。打开登录、注册或提交页面，点击 ToScan 图标打开侧边栏。勾选要分析的协议，输入问题并提交。点击回答中的引用可定位到协议原句，也可以继续追问或清除当前对话。希望在独立网页阅读时，勾选链接后点击「在工作台打开」。
-
-扫描范围是当前页面已显示的协议入口。展开登录弹窗后可以重新扫描。安装并启用扩展后，直接打开工作台或从扩展导入，都可对本次提交及后来补充的协议使用浏览器补读。服务端读不到正文且缺少站点权限时，当前界面会弹出 ToScan 提示；点击「申请读取权限」再唤起 Chrome 原生授权弹窗，授权后继续读取。跨域跳转及分析发现的关联协议也沿用此流程，关联协议会先由用户确认。同一轮跳过或拒绝的站点不会重复询问。若获取证据失败，界面会标出相应链接。
-
-## 验证
-
-`npm test` 使用模拟服务和模拟模型验证 Fastify 路由及分析模块，`npm run build` 检查类型并构建网页。首次运行浏览器测试前用 `npx playwright install chromium` 安装测试浏览器，再执行 `npm run test:browser`，覆盖多链接导入、引用切换、超时重试、恢复与清除，以及窄屏布局。
-
-## 开发入口
-
-设计见[整体架构](architecture.md)、[分工与接口规格](interface-spec.md)和[Alice 的网页与扩展方案](alice-design.md)。
-
-| 负责人 | 入口 |
-| --- | --- |
-| Alice | `web/src/` 和 `extension/` 包含网页及扩展入口，`src/contracts.ts` 提供共享 HTTP 类型。 |
-| Bob | [分析模块说明](src/analysis/README.md)：模型配置、独立运行和后端接入。共享类型见 [analysis/contracts.ts](src/analysis/contracts.ts)。 |
-| Carol | `src/server/analysis-service.ts` 提供 `AnalysisService`，通过 `buildApp` 注入。`config/default.json` 集中存放开发配置和各项限制。 |
-
-真实 API 调用现有分析模块生成答案草稿。服务读取公开 HTML 或纯文本，为正文段落和关联链接编号，并为模型执行受限的 `readRelated` 补查。每项判断的全部引文须能在指定快照段落中逐字找到；有错误引文的判断会被移除，并显示待确认项。引文能回查并不能单独证明模型对条款的解释准确，用户可对照上下文判断。
-
-本版本支持服务端能直接读取的正文。需要登录、完全依赖 JavaScript 才出现正文、读取失败或超过额度时，页面会显示相应材料缺口。用户同意后才处理首问或追问。快照和对话保存在当前服务进程内，由浏览器会话隔离；默认闲置一小时后清除，也可主动删除。清除影响本服务保存的数据，托管模型的数据处理遵循其服务规则。
-
-## 复现原创插画授权样例
-
-无需模型密钥即可在安装依赖后运行下列验收。样例协议为小组自编，模型返回预设工具调用与回答。测试运行真实的分析循环、服务端补查、引用核验和会话逻辑。
+macOS 或 Linux
 
 ```sh
-node --test src/server/session-service.test.ts src/server/integration.test.ts
+VITE_TOSCAN_WEB_URL=http://127.0.0.1:5173 npm run build:extension
 ```
 
-- 材料齐全时，首问只提供服务条款。模型经 `readRelated` 获得内容授权规则，答案分别引用站内展示许可与“用于付费广告须另行授权”的段落。
-- 关联材料读取失败时，保留服务条款支持的展示许可，广告用途列为待确认。
-- HTTP 测试检查首次提交返回 201、会话持有人可以回查原文、无会话不能回查，以及删除后原快照失效。
+1. 在 Chrome 打开 `chrome://extensions`，开启 **开发者模式**。
+2. 点击 **加载已解压的扩展程序**，选择构建生成的 `dist/extension`。
+3. 打开要检查的网页，点击 ToScan 图标。选中侧边栏找到的协议后，可以直接提问，也可以点击 **在工作台打开**，将所选链接带入网页工作台。
+4. 更新代码后重新构建扩展，在扩展管理页点击 ToScan 卡片上的 **重新加载**。已经打开的工作台页面也需要刷新，以加载新版扩展与网页之间的通信脚本。
+
+## 开发与验证
+
+| 命令 | 用途 |
+| --- | --- |
+| `npm run dev:mock` | 用预设场景体验网页交互。打开 Vite 在终端显示的地址。这条命令无需配置模型。 |
+| `npm test` | 运行后端和分析模块的自动化测试。 |
+| `npm run check` | 运行 TypeScript 类型检查。 |
+| `npm run test:browser` | 使用 Playwright 验证网页交互、正文提取和扩展相关流程。先通过 `npx playwright install chromium` 安装浏览器。 |
+| `npm run analysis:fixture -- --mock local-read` | 用本地材料验证分析模块的原文检索流程。 |
+| `npm run build` | 类型检查并构建网页，产物位于 `dist/web`。部署时还需启动 API，并把同源 `/api` 请求转发给它。 |
+
+## 代码结构
+
+| 路径 | 职责 |
+| --- | --- |
+| [`web/src/`](web/src/) | React 工作台，负责表单、对话、证据视图和授权提示。 |
+| [`extension/src/`](extension/src/) | Chrome 侧边栏、可见协议链接扫描、源元素高亮和授权后的浏览器补读。 |
+| [`src/server/`](src/server/) | Fastify API、会话管理、网页读取、原文快照和引文核对。 |
+| [`src/analysis/`](src/analysis/) | DeepSeek 适配器、分析流程和工具调用。工具可搜索已读取的全文、查看指定段落并补查关联协议。 |
+| [`src/contracts.ts`](src/contracts.ts) | 网页、扩展和后端共享的请求与响应类型。 |
+
+模块边界和协作接口可参阅 [总体架构](architecture.md)、[接口规范](interface-spec.md) 和 [分析模块说明](src/analysis/README.md)。遇到问题可以使用界面右上角的 **问题反馈**，默认打开 GitHub Issue 表单。可用 `VITE_TOSCAN_FEEDBACK_URL` 指定其他反馈地址。
