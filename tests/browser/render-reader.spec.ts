@@ -6,6 +6,48 @@ import type { WebResource } from '../../src/server/public-web.ts';
 const url = 'https://policy.example/terms';
 const html = '<title>Terms</title><main>Loading…</main><script src="/app.js"></script>';
 
+const brandShell = '<title>示例音乐</title><style>.placeholder{display:none}</style>' +
+  '<div id="content-host"></div><p class="placeholder">示例音乐</p><script src="/app.js"></script>';
+
+test('renders a brand-only shell and accepts a short clause while excluding CSS-hidden text', async () => {
+  const sentence = '用户可随时撤回授权。';
+  const requests: string[] = [];
+  const read = createPageReader(async address => {
+    requests.push(address);
+    return { url: address, contentType: address === url ? 'text/html' : 'application/javascript',
+      body: Buffer.from(address === url ? brandShell :
+        'setTimeout(() => document.querySelector("#content-host").textContent = ' + JSON.stringify(sentence) + ', 300)') };
+  });
+  const result = await read(url, new AbortController().signal);
+  expect(result.paragraphs.map(p => p.text)).toEqual([sentence]);
+  expect(requests).toEqual([url, 'https://policy.example/app.js']);
+});
+
+test('a brand-only shell uses the existing authorized redirect handoff', async () => {
+  const destination = 'https://8.8.8.8/policy';
+  const requests: string[] = [];
+  const read = createPageReader(async address => {
+    requests.push(address);
+    return { url: address, contentType: address === url ? 'text/html' : 'application/javascript',
+      body: Buffer.from(address === url ? brandShell : 'location.assign(' + JSON.stringify(destination) + ')') };
+  });
+  await expect(read(url, new AbortController().signal, undefined, true)).rejects.toMatchObject({
+    code: 'TEXT_UNAVAILABLE', browserSource: url, browserTarget: destination,
+  });
+  expect(requests).toEqual([url, 'https://policy.example/app.js']);
+});
+
+test('does not return the static title after rendering finishes without any agreement prose', async () => {
+  const shell = '<title>示例音乐</title><p>示例音乐</p><script src="/app.js"></script>';
+  const read = createPageReader(async address => ({ url: address,
+    contentType: address === url ? 'text/html' : 'application/javascript',
+    body: Buffer.from(address === url ? shell : '/* The application failed to load its document. */'),
+  }));
+  await expect(read(url, new AbortController().signal, undefined, true)).rejects.toMatchObject({
+    code: 'TEXT_UNAVAILABLE', browserSource: url,
+  });
+});
+
 test('only reads the edition selected by the page script', async () => {
   const current = 'We delete your account information within thirty days of your request.';
   const body = '<main><div id="old"><h1>Privacy Policy</h1><p>Retired rule.</p></div>' +

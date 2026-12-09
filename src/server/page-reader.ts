@@ -1,7 +1,7 @@
 import config from '../../config/default.json' with { type: 'json' };
 import { extractPage, type ExtractedPage } from './extract.ts';
 import { ReadError, readPublicResource, resolvePublicTargets, type WebResource } from './public-web.ts';
-import { hasBody, renderPage } from './render-page.ts';
+import { assessBody, hasBody, renderPage } from './render-page.ts';
 import { readBilibiliPolicy } from './bilibili-policy.ts';
 import { createHash } from 'node:crypto';
 import verifiedCopies from '../../config/verified-policy-copies.json' with { type: 'json' };
@@ -52,6 +52,7 @@ export function createPageReader(read = readPublicResource): PageReader {
     let renderResource = initial;
     let html = decode(initial);
     const result = extractPage(html, initial.url);
+    const assessment = assessBody(result);
     const requestedPath = new URL(url).pathname;
     const destination = new URL(initial.url);
     const destinationPath = destination.pathname;
@@ -164,8 +165,8 @@ export function createPageReader(read = readPublicResource): PageReader {
       }
       throw new ReadError('TEXT_UNAVAILABLE');
     }
-    let staticBody = !result.replacement && !result.hasUrlSelectedPanels && hasBody(result) ? result : undefined;
-    if (staticBody && !staticBody.hasDeferredText) return staticBody;
+    let staticBody = !result.replacement && !result.hasUrlSelectedPanels && assessment.hasProse ? result : undefined;
+    if (staticBody && assessment.state === 'readable') return staticBody;
     // A legacy viewer may put its entire document in one same-origin frame.
     // Read only one static document and share the wrapper's byte allowance.
     const target = staticBody ? undefined : result.replacement ?? result.documentFrame ?? result.htmlAlternate;
@@ -230,7 +231,8 @@ export function createPageReader(read = readPublicResource): PageReader {
     }
     try {
       // Chromium and the static extractor must interpret the initial bytes identically.
-      return await renderPage({ ...renderResource, body: Buffer.from(html), contentType: 'text/html; charset=utf-8' }, signal, read);
+      const rendered = await renderPage({ ...renderResource, body: Buffer.from(html), contentType: 'text/html; charset=utf-8' }, signal, read);
+      return rendered;
     } catch (error) {
       signal.throwIfAborted();
       if (browserAvailable && browserSource && error instanceof ReadError && error.browserSource === renderResource.url &&

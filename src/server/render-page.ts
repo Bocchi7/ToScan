@@ -9,7 +9,7 @@ const allowedTypes = new Set(['script', 'stylesheet', 'xhr', 'fetch']);
 const policy = "sandbox allow-scripts allow-same-origin; default-src 'none'; script-src https: http: 'unsafe-inline'; " +
   "connect-src https: http:; style-src https: http: 'unsafe-inline'; form-action 'none'; frame-src 'none'; worker-src 'none'";
 
-export function hasBody(page: ExtractedPage) {
+function hasExtractedProse(page: ExtractedPage) {
   if (page.awaitingPublishedProse) return false;
   if (page.paragraphs.length <= 4 && page.paragraphs.some(p => /正在.{0,10}加载/u.test(p.text)) &&
       page.paragraphs.every(p => /^(?:正在.{0,10}加载|请稍(?:后|候)|放松一下吧)[\s~～…。.！!]*$/u.test(p.text.trim()))) return false;
@@ -32,6 +32,29 @@ export function hasBody(page: ExtractedPage) {
       [page.title, ...page.paragraphs.map(p => p.text)].some(text => shortError.test(text))) return false;
   return page.paragraphs.some(p => !/^(?:loading[. …]*|(?:页面)?加载中[。.… ]*|please enable javascript.*)$/iu.test(p.text.trim()));
 }
+
+export interface BodyAssessment {
+  state: 'readable' | 'needs-render' | 'unavailable';
+  reason: 'PROSE_FOUND' | 'EMPTY_CONTENT_ROOT' | 'TITLE_PLACEHOLDER' | 'AWAITING_PROSE' | 'NO_PROSE' | 'DEFERRED_CONTENT';
+  hasProse: boolean;
+}
+
+/** A static suspicion asks for confirmation; a rendered placeholder is not prose. */
+export function assessBody(page: ExtractedPage, rendered = false): BodyAssessment {
+  const signals = page.contentSignals;
+  let reason: BodyAssessment['reason'] | undefined;
+  if (signals?.emptyContentRoot && signals.hasExecutableScripts) reason = 'EMPTY_CONTENT_ROOT';
+  else if (signals?.titleOnly && (signals.hasExecutableScripts || signals.visibilityUncertain || rendered)) reason = 'TITLE_PLACEHOLDER';
+  else if (page.awaitingPublishedProse) reason = 'AWAITING_PROSE';
+  else if (!hasExtractedProse(page)) reason = 'NO_PROSE';
+  if (reason) return { state: rendered ? 'unavailable' : 'needs-render', reason, hasProse: false };
+  if (page.hasDeferredText || (!rendered && page.hasUrlSelectedPanels)) {
+    return { state: 'needs-render', reason: 'DEFERRED_CONTENT', hasProse: true };
+  }
+  return { state: 'readable', reason: 'PROSE_FOUND', hasProse: true };
+}
+
+export function hasBody(page: ExtractedPage) { return assessBody(page).hasProse; }
 
 export async function renderPage(initial: WebResource, parent: AbortSignal, read = readPublicResource): Promise<ExtractedPage> {
   const signal = AbortSignal.any([parent, AbortSignal.timeout(limits.renderTimeoutMs)]);
@@ -144,7 +167,7 @@ export async function renderPage(initial: WebResource, parent: AbortSignal, read
       }, limits.maxResponseBytes);
       if (html === null || Buffer.byteLength(html) > limits.maxResponseBytes) throw new ReadError('TEXT_UNAVAILABLE');
       const result = extractPage(html, initial.url, true);
-      const stillMounting = initialPage.awaitingPublishedProse && result.paragraphs.every(p => p.text.length < 40);
+      const assessment = assessBody(result, true);
       let switchedPanel = true;
       if (initialParagraphs) {
         const current = compact(result.paragraphs.map(p => p.text).join(''));
@@ -155,7 +178,7 @@ export async function renderPage(initial: WebResource, parent: AbortSignal, read
       }
       const rewritten = beforeRewrite === undefined || result.paragraphs.some(p =>
         p.text.length >= 60 && !beforeRewrite.includes(p.text));
-      if (hasBody(result) && !stillMounting && !result.hasDeferredText && switchedPanel && rewritten) {
+      if (assessment.state === 'readable' && switchedPanel && rewritten) {
         const prose = JSON.stringify(result.paragraphs);
         if (prose !== lastProse) { lastProse = prose; unchangedSince = Date.now(); }
         else if (Date.now() - unchangedSince >= 450) return result;
