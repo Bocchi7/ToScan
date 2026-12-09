@@ -267,3 +267,23 @@ test('a server-requested related site is confirmed even if it was not an importe
     expect(posts[1].browserDocuments[0]).toMatchObject({ url: target, finalUrl: target });
   } finally { await env.close(); }
 });
+
+test('a granted redirect reads the inline document and returns its related links to the workbench', async () => {
+  const env = await setup();
+  try {
+    const content = '<main><h1>Privacy policy</h1>' + Array.from({length: 4}, (_, i) =>
+      '<p>Clause ' + i + ': ' + clause + '</p>').join('') + '<a href="https://related.example/privacy">Related privacy policy</a></main>';
+    await env.context.route(target, route => route.fulfill({ contentType: 'text/html', body:
+      '<title>Privacy policy</title><p>Open the app</p><iframe style="width:500px;height:720px" srcdoc="' +
+      content.replaceAll('&', '&amp;').replaceAll('"', '&quot;') + '"></iframe>' }));
+    const { page, posts } = await startWorkbench(env);
+    await page.getByRole('button', { name: '申请读取权限' }).click();
+    await expect.poll(() => posts.length).toBe(2);
+    const document = posts[1].browserDocuments[0];
+    expect(document.text).toContain(clause);
+    expect(document.text).not.toContain('Open the app');
+    expect(document.finalUrl).toBe(target);
+    expect(document.authorizedRedirect).toBe(true);
+    expect(document.links).toContainEqual({url: 'https://related.example/privacy', label: 'Related privacy policy'});
+  } finally { await env.close(); }
+});
