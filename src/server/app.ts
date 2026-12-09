@@ -72,6 +72,13 @@ export function buildApp({ analysisService, secureCookies = false }: AppOptions)
     },
   );
 
+  app.post<{Body: {token: string; parent: string; url: string}}>('/api/attachment-check', {bodyLimit: 8192}, async (request, reply) => {
+    const {token, parent, url} = request.body ?? {};
+    const valid = typeof token === 'string' && typeof parent === 'string' && typeof url === 'string' &&
+      analysisService.confirmsAttachment(token, parent, url, request.cookies[sessionCookie]);
+    return reply.code(valid ? 204 : 404).send();
+  });
+
   app.get<{ Params: DocumentParams }>('/api/analyses/:analysisId/documents/:documentId', async (request, reply) => {
     const { analysisId, documentId } = request.params;
     const result = await analysisService.getDocument(analysisId, documentId, request.cookies[sessionCookie]);

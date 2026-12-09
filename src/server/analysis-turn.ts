@@ -175,6 +175,7 @@ export async function analyzeTurn(record: Conversation, question: string, urls: 
     return result;
   }
   const seedResults: ReadResult[] = [];
+  const documentReads: NonNullable<AnswerResponse['documentReads']> = [];
   // Fetch the bounded set of selected URLs concurrently. Register documents
   // below in submission order so citation IDs do not depend on network timing.
   const fresh = urls.filter(url => !byUrl.has(url)).slice(0, limits.maxNewUrlsPerTurn);
@@ -195,6 +196,14 @@ export async function analyzeTurn(record: Conversation, question: string, urls: 
   for (const url of urls) {
     const result = await load(url);
     if (result) seedResults.push(result);
+    if (result?.ok && !result.material.document.readBy &&
+        new URL(url).protocol === 'https:' && new URL(result.material.document.url).origin === new URL(url).origin) {
+      for (const candidate of result.material.candidates) {
+        if (!urls.includes(candidate.url) && new URL(candidate.url).origin === new URL(url).origin)
+          related.add(candidate.url);
+      }
+    }
+    documentReads.push({url, status: result?.ok ? result.material.document.readBy ?? 'backend' : 'failed'});
   }
   if (requested.length) throw new BrowserReadNeeded(requested, targets, proposals, seedReads);
   const input = { question, history: record.history, knownMaterials: [...record.materials.values()], seedResults };
@@ -251,5 +260,6 @@ export async function analyzeTurn(record: Conversation, question: string, urls: 
       citations: [{documentId: disclosure.document.id, paragraphId: passage.id, quote: passage.text}] });
   }
   const answer = verifyAnswer(record.id, draft, materials, gaps);
+  answer.documentReads = documentReads;
   return { answer, materials, byUrl };
 }

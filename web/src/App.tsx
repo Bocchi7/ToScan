@@ -38,6 +38,15 @@ export function App({ api, mockControls, feedbackUrl, storageKey, linkPicker }: 
 
   useEffect(() => {
     if (initial.imported) history.replaceState(history.state, '', location.pathname + location.search);
+    if (!initial.imported?.urls.length || initial.imported.error) return;
+    function showReadAccess() {
+      const connected = document.documentElement.dataset.toscanBrowserReader === 'available';
+      setImportNotice(connected ? '' : '尚未连接 ToScan 扩展，当前将使用后端读取。若需浏览器补读，请启用扩展后刷新页面。');
+    }
+    const observer = new MutationObserver(showReadAccess);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-toscan-browser-reader'] });
+    showReadAccess();
+    return () => observer.disconnect();
   }, [initial]);
 
   useEffect(() => {

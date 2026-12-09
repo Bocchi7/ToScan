@@ -6,6 +6,7 @@ if (location.origin === __TOSCAN_WEB_ORIGIN__ && window === top) {
     document.documentElement.dataset.toscanBrowserRead = '[]';
     let submitted = new Set<string>();
     let turn = '';
+    const attempts = new Map<string, number>();
     let registered: Promise<boolean> = Promise.resolve(false);
     let remaining = 0;
     let expires = 0;
@@ -26,6 +27,7 @@ if (location.origin === __TOSCAN_WEB_ORIGIN__ && window === top) {
     document.addEventListener('submit', event => {
       if (!event.isTrusted || !(event.target instanceof HTMLFormElement)) return;
       releasePermissions();
+      attempts.clear();
       submitted = new Set([...event.target.querySelectorAll<HTMLInputElement>('input')].flatMap(el => {
         const url = URL.parse(el.value);
         return url && ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password && url.href.length <= 2048 ? [url.href] : [];
@@ -44,6 +46,7 @@ if (location.origin === __TOSCAN_WEB_ORIGIN__ && window === top) {
         return;
       }
       if (result?.kind !== 'permission-required') {
+        if (result?.text || result?.pdfUrl) attempts.set(url, 2);
         window.postMessage({ type: 'toscan-read-result', id, document: result }, location.origin);
         return;
       }
@@ -101,8 +104,9 @@ if (location.origin === __TOSCAN_WEB_ORIGIN__ && window === top) {
       if (typeof id !== 'string' || typeof url !== 'string') return;
       const requestTurn = turn;
       let result = null;
-      const selected = Date.now() < expires && submitted.has(url);
-      const linked = Date.now() < expires && related === true && remaining > 0 && !selected;
+      const selected = Date.now() < expires && submitted.has(url) && (attempts.get(url) ?? 0) < 2;
+      const linked = Date.now() < expires && related === true && remaining > 0 && !submitted.has(url);
+      if (selected) attempts.set(url, (attempts.get(url) ?? 0) + 1);
       if (linked) remaining--;
       if ((selected || linked) && await registered && requestTurn === turn) {
         result = await chrome.runtime.sendMessage({ type: selected ? 'capture' : 'capture-linked', turn: requestTurn, url, target }).catch(() => null);

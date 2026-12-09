@@ -101,9 +101,24 @@ test('panel retries only selected, authorized URLs and preserves the analysis wh
     });
     const input = { urls: [url], question: 'Who can see my profile?', consentToModel: true as const };
     expect((await api.create(input)).analysisId).toBe('a1');
-    expect(posts).toEqual([{ ...input, browserReadUrls: [url], relatedRead: 'available' }, { ...input, browserDocuments: [], resumeToken: 'turn-token', relatedRead: 'available' }]);
+    expect(posts).toEqual([{ ...input, browserReadUrls: [url], relatedRead: 'available' },
+      { ...input, browserDocuments: [], resumeToken: 'turn-token', relatedRead: 'available' }]);
     expect(reads).toEqual([url]);
   } finally {
     globalThis.fetch = fetch;
   }
+});
+
+test('ungranted and attempted reads have distinct statuses even when neither source is cited', async () => {
+  const selected = ['https://example.org/terms','https://example.net/privacy'];
+  const original = globalThis.fetch;
+  let posts = 0;
+  globalThis.fetch = async () => ++posts === 1 ?
+    Response.json({error:{code:'BROWSER_READ_NEEDED',urls:[selected[0]]}}, {status:409}) :
+    Response.json({analysisId:'a1',sources:[],documentReads:selected.map(url => ({url,status:'failed'}))});
+  try {
+    const api = createHttpApi('',{authorize:async () => [selected[0]], read:async () => null});
+    const answer = await api.create({urls:selected, question:'Who sees my data?',consentToModel:true});
+    expect(answer.documentReads?.map(read => read.status)).toEqual(['captureFailed','notAuthorized']);
+  } finally { globalThis.fetch = original; }
 });

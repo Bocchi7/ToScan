@@ -88,7 +88,7 @@ function browserDocument(url: string, target?: string, related = false): Promise
   });
 }
 
-function workspaceReadUrls(): string[] {
+export function workspaceReadUrls(): string[] {
   try {
     const urls = JSON.parse(document.documentElement.dataset.toscanBrowserRead ?? '[]');
     return Array.isArray(urls) ? urls : [];
@@ -124,6 +124,22 @@ export function createHttpApi(origin = '', reader?: DocumentReader): AnalysisApi
     const allowed = reader ? await reader.authorize(selected) : workspaceReadUrls();
     const browserReadUrls = selected.map(u => new URL(u).href).filter(u => allowed.includes(u));
     const browserAvailable = !!reader || document.documentElement.dataset.toscanBrowserReader === 'available';
+    const sources = new Map<string, string>();
+    const attempted = new Set<string>();
+    async function postAnswer(body: unknown) {
+      const answer = await post<AnswerResponse>(url, body);
+      const results = answer.documentReads;
+      if (!results) return answer;
+      answer.documentReads = selected.flatMap(original => {
+        const address = new URL(original).href;
+        const result = results.find(item => item.url === (sources.get(address) ?? address));
+        if (!result) return [];
+        const status = result.status !== 'failed' ? result.status : attempted.has(address) ? 'captureFailed' :
+          browserAvailable && !browserReadUrls.includes(address) ? 'notAuthorized' : 'failed';
+        return [{ url: address, status }];
+      });
+      return answer;
+    }
     const read = reader?.read ?? browserDocument;
     let confirmed = input;
     let payload: object = { ...input, ...(browserReadUrls.length && { browserReadUrls }),
@@ -132,6 +148,7 @@ export function createHttpApi(origin = '', reader?: DocumentReader): AnalysisApi
     const pendingByOrigin = new Map<string, Promise<BrowserReadResult | null>>();
     function capture(original: string, target?: string, related = false) {
       if (readPermissionDeclined(original, target)) return Promise.resolve(null);
+      attempted.add(original);
       const site = new URL(target ?? original).origin;
       const previous = pendingByOrigin.get(site) ?? Promise.resolve(null);
       const pending = previous.then(() => read(original, target, related)).catch(() => null);
@@ -141,14 +158,13 @@ export function createHttpApi(origin = '', reader?: DocumentReader): AnalysisApi
     // At most one selected-material pass and one bounded related-material pass.
     // Preserve the server continuation instead of starting a new user turn.
     for (let pass = 0; ; pass++) {
-      try { return await post<AnswerResponse>(url, payload); }
+      try { return await postAnswer(payload); }
       catch (error) {
         if (!(error instanceof RequestError) || error.code !== 'BROWSER_READ_NEEDED' || !browserAvailable || pass >= 2) throw error;
         const roots = new Set(selected.map(value => new URL(value).href));
         const requested = [...new Set(error.urls)].filter(address => browserReadUrls.includes(address) ||
           (!!error.resumeToken && error.relatedUrls.includes(address) && !roots.has(address) && URL.parse(address)?.protocol === 'https:')).slice(0, 5);
         const hasRelated = requested.some(address => !roots.has(address));
-        const sources = new Map<string, string>();
         const docs = await Promise.all(requested.map(async original => {
           const proposal = error.proposals[original];
           if (!proposal) return capture(original, error.targets[original], !roots.has(original));
@@ -158,6 +174,7 @@ export function createHttpApi(origin = '', reader?: DocumentReader): AnalysisApi
           if (!window.confirm(`此协议跳转到以下地址。是否将它作为新的协议来源？\n\n${target.href}\n\n确认后 ToScan 将读取此地址，并将相关段落和问题发送给模型。`)) return null;
           sources.set(original, target.href);
           if (!reader?.confirmDestination || !await reader.confirmDestination(original, target)) return null;
+          attempted.add(original);
           const captured = await capture(target.href);
           return captured && 'text' in captured && captured.url === target.href && captured.finalUrl === target.href ? captured : null;
         }));

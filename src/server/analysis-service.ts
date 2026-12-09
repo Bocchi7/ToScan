@@ -12,6 +12,7 @@ export interface CreatedAnalysis {
 }
 
 export interface AnalysisService {
+  confirmsAttachment(token: string, parent: string, url: string, sessionId?: string): boolean;
   create(body: CreateAnalysisRequest, sessionId?: string): Promise<ServiceResult<CreatedAnalysis>>;
   followUp(analysisId: string, body: FollowUpRequest, sessionId?: string): Promise<ServiceResult<AnswerResponse>>;
   getDocument(analysisId: string, documentId: string, sessionId?: string): Promise<ServiceResult<DocumentSnapshot>>;

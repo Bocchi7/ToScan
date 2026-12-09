@@ -291,7 +291,8 @@ export function extractPage(html: string, url: string, rendered = false): Extrac
     if (tag === 'script' && attribute(node, 'src') === undefined && attribute(node, 'nomodule') === undefined &&
         /^(?:text\/javascript|application\/javascript)?$/i.test(attribute(node, 'type') ?? '') &&
         node.parentNode && 'tagName' in node.parentNode && ['head', 'body'].includes(node.parentNode.tagName)) {
-      const script = node.childNodes.map(child => 'value' in child ? child.value : '').join('').trim();
+      const script = node.childNodes.map(child => 'value' in child ? child.value : '').join('')
+        .split(/\r\n|[\r\n\u2028\u2029]/u).filter(line => !line.trimStart().startsWith('//')).join('\n').trim();
       const match = /^(?:window\.)?location\.replace\(\s*(['"])([^'"\\\s]+)\1\s*\)\s*;?$/.exec(script);
       if (match) replacements.push(match[2]);
       const assignment = /^(?:window\.)?location\.href\s*=\s*(['"])([^'"\\\s]+)\1\s*;?$/.exec(script);
@@ -605,8 +606,12 @@ export function extractPage(html: string, url: string, rendered = false): Extrac
     if (/^[a-z]{2,3}(?:-[a-z]{2,4})?$/i.test(lang) && dest?.origin === pageUrl.origin &&
         dest.pathname.toLowerCase() === '/' + lang.toLowerCase() + pageUrl.pathname.toLowerCase()) hasLanguageRoutes = true;
   });
+  const separatePolicy = root !== policyApp && legalPage &&
+    paragraphs.slice(0, 5).some(p => /(?:更新|生效)(?:日期|时间)\s*[:：]/u.test(p.text)) &&
+    paragraphs.slice(0, 12).some(p => /本(?:隐私政策|政策|协议)|this (?:privacy policy|agreement)/iu.test(p.text)) &&
+    paragraphs.filter(p => p.text.length >= 80).length >= 4;
   const awaitingPublishedProse = needsVisibilityCheck || (localizedText && offersChinese && !/^zh\b/i.test(language)) ||
-    !!policyApp && !textOf(policyApp).trim() ||
+    !!policyApp && !textOf(policyApp).trim() && !separatePolicy ||
     hasSerializedParagraphs && /terms|privacy|agreement|隐私|协议/i.test(title) &&
     !paragraphs.some(paragraph => paragraph.text.length >= 140);
   if (awaitingPublishedProse && published?.document) {

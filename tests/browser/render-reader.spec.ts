@@ -48,6 +48,68 @@ test('does not return the static title after rendering finishes without any agre
   });
 });
 
+test('follows two same-origin public document moves and renders the final agreement', async () => {
+  const clause = 'This privacy agreement explains how to request erasure of the personal data we store and how to obtain a copy of it.';
+  const paths = ['/terms', '/edition', '/policy'];
+  const docs = [
+    '<script>setTimeout(()=>location.replace("/edition"),50)</script>',
+    '<script>// Published policy location\nlocation.replace("/policy")\n// Previous edition retired</script>',
+    '<title>Privacy Policy</title><main id="root"></main><script>document.querySelector("main").textContent=' + JSON.stringify(clause) + '</script>',
+  ];
+  const seen: string[] = [];
+  const read = createPageReader(async address => {
+    const path = new URL(address).pathname;
+    seen.push(path);
+    return {url: address, contentType: 'text/html', body: Buffer.from(docs[paths.indexOf(path)])};
+  });
+  const doc = await read(url, new AbortController().signal);
+  expect(doc.url).toBe(new URL('/policy', url).href);
+  expect(doc.paragraphs.map(p => p.text)).toEqual([clause]);
+  expect(seen).toEqual(paths);
+});
+
+test('waits through a footer-only render and rejects a document load error', async () => {
+  expect(hasBody({url, title: '服务协议', links: [], paragraphs: [
+    {id: 'p1', section: null, text: '文本加载失败，请刷新页面重试'},
+  ]})).toBe(false);
+  const body = '<title>Privacy Policy</title><main></main><script>' +
+    'const el=document.querySelector("main");el.innerHTML="<p>新闻中心</p><p>© 版权所有</p><p>获取数据失败!</p>";' +
+    'setTimeout(()=>el.innerHTML="<p>您可以随时要求删除您的个人信息。</p>",1000)</script>';
+  const read = createPageReader(async address => ({url: address, contentType: 'text/html', body: Buffer.from(body)}));
+  expect((await read(url, new AbortController().signal)).paragraphs.map(p => p.text)).toEqual(['您可以随时要求删除您的个人信息。']);
+});
+
+test('renders the published HTTPS policy landing page within the available render allowance', async () => {
+  const landing = 'https://8.8.8.8/privacy';
+  const clause = 'Under this privacy policy, you may request a copy of your personal data or ask us to delete the records associated with your account.';
+  const read = createPageReader(async address => {
+    const body = address === url ? '<script>location.replace("' + landing + '")</script>' :
+      '<title>Privacy Policy</title><main id="root"></main><script>document.querySelector("main").textContent=' +
+      JSON.stringify(clause) + '</script>';
+    return {url: address, contentType: 'text/html', body: Buffer.from(body)};
+  });
+  const signal = new AbortController().signal;
+  await expect(read(url, signal, () => false)).rejects.toThrow('TEXT_UNAVAILABLE');
+  const doc = await read(url, signal, () => true);
+  expect(doc.url).toBe(landing);
+  expect(doc.paragraphs.map(p => p.text)).toEqual([clause]);
+});
+
+test('loads a policy spread across scripts while bounding each resource', async () => {
+  const paragraph = 'Members may request deletion of their personal data.';
+  const shell = html + '<script src="/policy.js"></script>';
+  const read = createPageReader(async (address, _signal, limit) => {
+    if (address === url) return {url, contentType: 'text/html', body: Buffer.from(shell)};
+    expect(limit).toBeLessThanOrEqual(2 * 1024 * 1024);
+    const code = address.endsWith('/app.js') ? 'window.ready=true;' :
+      'if(window.ready) document.querySelector("main").textContent=' + JSON.stringify(paragraph);
+    const body = Buffer.from(code.padEnd(1_200_000));
+    if (body.length > limit) throw Error('resource exceeds budget');
+    return {url: address, contentType: 'application/javascript', body};
+  });
+  expect((await read(url, new AbortController().signal)).paragraphs.map(p => p.text)).toEqual([paragraph]);
+});
+
 test('only reads the edition selected by the page script', async () => {
   const current = 'We delete your account information within thirty days of your request.';
   const body = '<main><div id="old"><h1>Privacy Policy</h1><p>Retired rule.</p></div>' +

@@ -562,6 +562,14 @@ function flightScript(data: string) {
   return '<script>self.__next_f.push(' + JSON.stringify([1, data]).replaceAll('<', '\\u003c') + ')</script>';
 }
 
+test('an empty widget beside a published dated policy does not hide the clauses', async () => {
+  const clauses = Array.from({length: 5}, (_,i) => '<p>' + i + ' 本政策规定的个人信息处理方式。'.repeat(8) + '</p>');
+  const html = '<title>隐私政策</title><div id="App"></div><main><h1>隐私政策</h1><p>生效日期：2026年10月19日</p>' + clauses.join('') + '</main>';
+  const read = createPageReader(async () => ({url, contentType: 'text/html', body: Buffer.from(html)}));
+  const doc = await read(url, new AbortController().signal, () => false);
+  assert.equal(doc.paragraphs.length, 6);
+});
+
 test('only ordered data matching the visible disclosure headings fills empty panels', () => {
   const labels = ['Access', 'Deletion'];
   const html = '<title>Privacy</title><main>' + labels.map(label =>

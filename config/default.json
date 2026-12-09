@@ -20,6 +20,7 @@
     "fetchTimeoutMs": 10000,
     "documentFetchTimeoutMs": 30000,
     "maxResponseBytes": 2097152,
+    "maxRenderResourceBytes": 8388608,
     "maxRenderAttempts": 3,
     "renderTimeoutMs": 15000,
     "analysisTimeoutMs": 90000,

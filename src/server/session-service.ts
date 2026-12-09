@@ -178,6 +178,19 @@ export function createService(analyze: Analyze, read: PageReader, limits = confi
   }
 
   return {
+    confirmsAttachment(token, parent, url, sid) {
+      const retry = retries.get(token);
+      if (!retry || retry.sid !== sid || !retry.selected.includes(parent) || retry.selected.includes(url) ||
+          !retry.requested.includes(url)) return false;
+      const source = parseWebUrl(parent);
+      if (source?.protocol !== 'https:' || parseWebUrl(url)?.origin !== source.origin) return false;
+      const result = retry.reads.get(parent);
+      if (result && 'page' in result)
+        return new URL(result.page.url).origin === source.origin && result.page.links.some(link => link.url === url);
+      const cached = retry.recordId && owned(retry.recordId, sid)?.byUrl.get(parent);
+      return !!cached && !cached.document.readBy && new URL(cached.document.url).origin === source.origin &&
+        cached.candidates.some(link => link.url === url);
+    },
     async create(body, sid) {
       const request = validate(body, true, limits);
       if (!request) return fail('INVALID_INPUT');
