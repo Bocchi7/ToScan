@@ -49,6 +49,32 @@ test('desktop imports multiple links and switches evidence across documents', as
   await page.screenshot({ path: info.outputPath('desktop-result.png') });
 });
 
+test('Enter submits questions and follow-ups while Shift+Enter and IME confirmation stay in the composer', async ({ page }) => {
+  await page.goto('/');
+  const composer = page.getByLabel('你的问题');
+  const link = page.getByLabel('协议链接 1', { exact: true });
+  await composer.fill(question);
+  await composer.press('Enter');
+  await expect(link).toBeFocused();
+  await link.fill(terms);
+  await composer.press('End');
+  await composer.press('Shift+Enter');
+  await page.keyboard.insertText('引用相关条款。');
+  const multiline = question + '\n引用相关条款。';
+  await expect(composer).toHaveValue(multiline);
+  await composer.dispatchEvent('keydown', { key: 'Enter', isComposing: true });
+  await composer.dispatchEvent('keydown', { key: 'Enter', keyCode: 229 });
+  await composer.dispatchEvent('keydown', { key: 'Enter', repeat: true });
+  await expect(page.getByRole('button', { name: '同意并分析', exact: true })).toBeEnabled();
+  await expect(composer).toHaveValue(multiline);
+  await composer.press('Enter');
+  const answer = page.getByRole('heading', { name: /^(简答|协议要点)$/ });
+  await expect(answer).toHaveCount(1);
+  await composer.fill('还能追加哪些材料？');
+  await composer.press('Enter');
+  await expect(answer).toHaveCount(2);
+});
+
 test('timeout and rejected input preserve drafts, follow-up and reload restore the conversation', async ({ page }) => {
   await page.goto('/');
   await page.getByLabel('协议链接 1', { exact: true }).fill(terms);

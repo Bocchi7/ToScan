@@ -203,6 +203,13 @@ export function App({ api, mockControls, feedbackUrl, storageKey, linkPicker }: 
         aria-invalid={checked && !draft.question.trim() || undefined}
         aria-describedby={checked && !draft.question.trim() ? 'question-error' : undefined}
         placeholder={analysisId && !expired ? '例如：平台可以把作品用于付费广告吗？' : '例如：上传原创插画后，平台可以把它用于付费广告吗？'}
+        onKeyDown={(event) => {
+          if (event.key !== 'Enter' || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
+          // Some browsers report key code 229 when Enter confirms an IME selection.
+          if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+          event.preventDefault();
+          if (!event.repeat) event.currentTarget.form?.requestSubmit();
+        }}
         onChange={(event) => setWorkspace((current) => ({ ...current, draft: { ...current.draft, question: event.target.value } }))} />
       {checked && !draft.question.trim() && <small id="question-error" className="field-error">请填写问题。</small>}
     </fieldset>
