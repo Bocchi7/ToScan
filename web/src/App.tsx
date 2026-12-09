@@ -231,6 +231,9 @@ export function App({ api, mockControls, feedbackUrl, storageKey, linkPicker }: 
         <div className="brand"><span className="brand-icon"><FileSearch size={21} aria-hidden="true" /></span><span>ToScan</span></div>
         <div className="topbar-actions">
           {mockControls}
+          <a className="top-link" href="https://github.com/Bocchi7/ToScan" target="_blank" rel="noopener noreferrer" title="在新标签页打开项目主页">
+            项目主页<ArrowUpRight size={15} aria-hidden="true" />
+          </a>
           {feedback && <a className="top-link" href={feedback.href} target="_blank" rel="noopener noreferrer" title="在新标签页打开问题反馈">问题反馈<ArrowUpRight size={15} aria-hidden="true" /></a>}
           {analysisId && <button className="top-link clear-button" type="button" onClick={clear} disabled={pending !== null} title="清除对话">
             <Trash2 size={16} aria-hidden="true" /><span>{pending === 'clear' ? '清除中…' : '清除对话'}</span>
