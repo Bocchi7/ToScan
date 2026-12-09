@@ -190,27 +190,10 @@ function PermissionPage({ tabId, origin }: { tabId: number; origin: string }) {
   </main>;
 }
 
-function RedirectPermission({ source, target }: { source: URL; target: URL }) {
-  const close = () => window.close();
-  async function authorize() {
-    try { await chrome.permissions.request({ origins: [target.origin + '/*'] }); }
-    finally { close(); }
-  }
-  return <main className="permission-page">
-    <header><h1>读取跳转后的协议</h1></header>
-    <p>所选链接从 {source.host} 跳转到了 {target.host}。允许扩展读取目标网站的协议正文吗？</p>
-    <footer><button type="button" onClick={close}>跳过</button>
-      <button type="button" className="primary" onClick={() => void authorize()}>授权读取 {target.host}</button></footer>
-  </main>;
-}
-
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing extension root');
 const params = new URLSearchParams(location.search);
 const origin = parseWebUrl(params.get('origin') ?? '');
 const tabId = Number(params.get('tab'));
 const permissionPage = params.has('tab') && Number.isSafeInteger(tabId) && origin;
-const target = parseWebUrl(params.get('redirect') ?? '');
-const source = parseWebUrl(params.get('source') ?? '');
-createRoot(root).render(target?.protocol === 'https:' && source?.protocol === 'https:'
-  ? <RedirectPermission source={source} target={target} /> : permissionPage ? <PermissionPage tabId={tabId} origin={origin.href} /> : <Popup />);
+createRoot(root).render(permissionPage ? <PermissionPage tabId={tabId} origin={origin.href} /> : <Popup />);

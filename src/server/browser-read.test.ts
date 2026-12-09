@@ -216,7 +216,7 @@ test('blocked, unauthenticated and unrelated sources cannot be replaced by suppl
   }
 });
 
-test('related capture requires a discovered link and an eligible public read on the same origin', async t => {
+test('related capture permits a discovered cross-origin link after an eligible public read', async t => {
   const related = url + '/appendix';
   const outside = 'https://other.example/appendix';
   const blocked = url + '/blocked';
@@ -243,10 +243,10 @@ test('related capture requires a discovered link and an eligible public read on 
   const captures: string[] = [];
   const api = createHttpApi(address, { authorize: async selected => selected, read: async address => {
     captures.push(address);
-    return address === url ? parent : appendix;
+    return address === url ? parent : { ...appendix, url: address, finalUrl: address };
   } });
   const response = await api.create(body);
-  assert.deepEqual(captures, [url, related]);
+  assert.deepEqual(captures, [url, related, outside]);
   assert.deepEqual(response.sources.map(source => source.url), [related]);
   assert.ok(response.gaps.some(g => g.code === 'BLOCKED_URL'));
   assert.deepEqual(await service.create({ ...body, relatedRead: 'complete', browserDocuments: [parent, appendix] }),
@@ -274,4 +274,60 @@ test('a sharing question reads the disclosure appendix linked from the selected 
   assert.deepEqual(reads, [url, attachment]);
   assert.deepEqual(result.gaps, []);
   assert.equal(result.citations[0].quote, '使用目的：使用媒体偏好来选择播放应用。');
+});
+
+test('a cross-site supplementary URL can request browser reading in its own follow-up turn', async t => {
+  const extra = 'https://privacy.example.net/terms';
+  let modelCalls = 0;
+  const service = createService(async input => {
+    modelCalls++;
+    if (input.history.length) {
+      assert.equal(input.knownMaterials[0].document.url, url);
+      assert.ok(input.seedResults[0].ok);
+      assert.equal(input.seedResults[0].material.document.url, extra);
+    }
+    return { findings: [], gaps: [] };
+  }, async address => {
+    if (address === extra) throw new ReadError('TEXT_UNAVAILABLE', extra, extra);
+    return { url, title: 'Terms', paragraphs: [{ id: 'p1', section: null, text: capture.text }], links: [] };
+  });
+  t.after(() => service.close());
+  const first = await service.create(body);
+  assert.ok(first.ok);
+  const input = { question: 'Compare this supplementary policy.', additionalUrls: [extra], consentToModel: true as const };
+  const pending = await service.followUp(first.value.answer.analysisId, { ...input, browserReadUrls: [extra] }, first.value.sessionId);
+  assert.ok(!pending.ok && pending.code === 'BROWSER_READ_NEEDED');
+  assert.deepEqual(pending.urls, [extra]);
+  assert.equal(modelCalls, 1);
+  const resumed = await service.followUp(first.value.answer.analysisId, { ...input, resumeToken: pending.resumeToken,
+    browserDocuments: [{ ...capture, url: extra, finalUrl: extra }] }, first.value.sessionId);
+  assert.ok(resumed.ok);
+  assert.equal(modelCalls, 2);
+});
+
+test('a server-read root can request a cross-site related capture and reject an unrelated upload', async t => {
+  const extra = 'https://privacy.example.net/related';
+  const reads: string[] = [];
+  const service = createService(async (input, tools) => {
+    const root = input.seedResults[0];
+    assert.ok(root.ok);
+    const [result] = await tools.readRelated([root.material.candidates[0].id]);
+    assert.ok('result' in result && result.result.ok);
+    return { findings: [], gaps: [] };
+  }, async address => {
+    reads.push(address);
+    if (address === extra) throw new ReadError('TEXT_UNAVAILABLE', extra, extra);
+    return { url, title: 'Terms', paragraphs: [{ id: 'p1', section: null, text: capture.text }], links: [{ url: extra, label: 'Related policy' }] };
+  });
+  t.after(() => service.close());
+  const paused = await service.create({ ...body, browserReadUrls: [url], relatedRead: 'available' });
+  assert.ok(!paused.ok && paused.code === 'BROWSER_READ_NEEDED');
+  assert.deepEqual(paused.urls, [extra]);
+  const completed = await service.create({ ...body, relatedRead: 'complete', resumeToken: paused.resumeToken,
+    browserDocuments: [{ ...capture, url: extra, finalUrl: extra }] });
+  assert.ok(completed.ok);
+  assert.deepEqual(reads, [url, extra]);
+  const forged = await service.create({ ...body, relatedRead: 'complete',
+    browserDocuments: [{ ...capture, url: extra, finalUrl: extra }] });
+  assert.deepEqual(forged, { ok: false, code: 'INVALID_INPUT' });
 });

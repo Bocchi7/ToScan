@@ -392,32 +392,31 @@ export async function readScrollablePolicy({expected, opening}: {expected: strin
   } finally { pane.scrollTop = start; }
 }
 
-export async function requestDestination(source: string, target: URL) {
-  const pattern = target.origin + '/*';
-  if (await chrome.permissions.contains({ origins: [pattern] })) return true;
-  const page = new URL(chrome.runtime.getURL('popup.html'));
-  page.search = new URLSearchParams({ source: new URL(source).origin, redirect: target.origin }).toString();
-  const prompt = await chrome.tabs.create({ url: page.href });
-  if (prompt.id === undefined) return false;
-  try {
-    const deadline = Date.now() + 60_000;
-    while (Date.now() < deadline) {
-      await new Promise(resolve => setTimeout(resolve, 300));
-      if (await chrome.permissions.contains({ origins: [pattern] })) return true;
-      if (!await chrome.tabs.get(prompt.id).catch(() => null)) return false;
-    }
-    return false;
-  } finally { await chrome.tabs.remove(prompt.id).catch(() => {}); }
+export class DestinationPermissionNeeded extends Error {
+  readonly source: string;
+  readonly target: string;
+  constructor(source: string, target: string) {
+    super('Destination permission required');
+    this.source = source;
+    this.target = target;
+  }
+}
+
+async function requestDestination(source: string, target: URL) {
+  if (await chrome.permissions.contains({ origins: [target.origin + '/*'] })) return true;
+  // The caller returns an inline prompt after captureSelected's finally closes
+  // its background tab. Resume only after a separate user-triggered grant.
+  throw new DestinationPermissionNeeded(source, target.href);
 }
 
 export async function captureSelected(url: string, expectedUrl?: string): Promise<BrowserReadResult | undefined> {
   const start = secureCaptureUrl(url);
   if (!start || (start.href !== url && !expectedUrl)) return;
   const origin = start.origin;
-  if (!await chrome.permissions.contains({ origins: [origin + '/*'] })) return;
   const target = expectedUrl ? new URL(expectedUrl) : undefined;
   if (target && (target.protocol !== 'https:' || target.username || target.password ||
       (target.origin === origin && expectedUrl !== start.href && start.href === url && !/^#!?\//.test(target.hash)))) return;
+  if (!await chrome.permissions.contains({ origins: [origin + '/*'] })) throw new DestinationPermissionNeeded(url, start.href);
   const tab = await chrome.tabs.create({ url: start.href, active: false });
   if (tab.id === undefined) return;
   const tabId = tab.id;

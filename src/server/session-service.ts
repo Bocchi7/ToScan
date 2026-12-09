@@ -41,7 +41,7 @@ function validate(body: unknown, first: boolean, limits: Limits) {
   const browserDocuments: BrowserDocument[] = [];
   for (const doc of docs) {
     if (!doc || typeof doc.url !== 'string' || (!urls.has(doc.url) &&
-        !(fields.relatedRead === 'complete' && doc.url === doc.finalUrl && parseWebUrl(doc.url)?.protocol === 'https:')) || browserDocuments.some(d => d.url === doc.url) ||
+        !(fields.relatedRead === 'complete' && parseWebUrl(doc.url)?.protocol === 'https:')) || browserDocuments.some(d => d.url === doc.url) ||
         typeof doc.finalUrl !== 'string' || doc.finalUrl.length > limits.maxUrlLength ||
         (!parseWebUrl(doc.finalUrl) || (new URL(doc.finalUrl).origin !== new URL(doc.url).origin &&
           !(doc.authorizedRedirect === true && doc.finalUrl.startsWith('https://')))) || !doc.finalUrl.startsWith('https://') ||
@@ -144,6 +144,7 @@ export function createService(analyze: Analyze, read: PageReader, limits = confi
         const timer = setTimeout(() => discard(resumeToken), 240_000).unref();
         retries.set(resumeToken, {sid, recordId, revision: record.history.length, question: request.question, reads: error.seedReads, selected: request.urls, requested: error.urls, timer});
         return { ok: false as const, code: 'BROWSER_READ_NEEDED' as const, urls: error.urls, resumeToken,
+          ...(error.urls.some(url => !request.urls.includes(url)) && { relatedUrls: error.urls.filter(url => !request.urls.includes(url)) }),
           ...(Object.keys(error.targets).length && { targets: error.targets }),
           ...(Object.keys(error.proposals).length && { proposals: error.proposals }) };
       }

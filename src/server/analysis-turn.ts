@@ -80,12 +80,6 @@ export async function analyzeTurn(record: Conversation, question: string, urls: 
   let relatedRenderAttempts = 0;
   const seedReads: SeedReads = new Map();
   const related = new Set<string>();
-  for (const parent of browser.browserDocuments ?? []) {
-    if (!urls.includes(parent.url) || new URL(parent.url).origin !== new URL(parent.finalUrl).origin) continue;
-    for (const link of parent.links ?? []) {
-      if (new URL(link.url).origin === new URL(parent.url).origin && !urls.includes(link.url)) related.add(link.url);
-    }
-  }
   async function readUrl(url: string): Promise<PageOutcome> {
     try {
       const browserAvailable = (browser.relatedRead && related.has(url)) || urls.includes(url) && (browser.browserReadUrls?.includes(url) ||
@@ -95,10 +89,15 @@ export async function analyzeTurn(record: Conversation, question: string, urls: 
         : () => relatedRenderAttempts++ < Math.min(limits.maxRenderAttempts, limits.maxLookupRounds);
       const page = await read(url, signal, claimRender, !!browserAvailable);
       return { page };
-    } catch (error) { return { error }; }
+    } catch (error) {
+      return { error };
+    }
   }
   function register(material: Material) {
-    for (const entry of material.candidates) candidates.set(entry.id, entry.url);
+    for (const entry of material.candidates) {
+      candidates.set(entry.id, entry.url);
+      if (!urls.includes(entry.url) && entry.url.startsWith('https://')) related.add(entry.url);
+    }
   }
   for (const material of materials.values()) register(material);
   async function load(url: string, allowNew = true): Promise<ReadResult | undefined> {
@@ -125,8 +124,7 @@ export async function analyzeTurn(record: Conversation, question: string, urls: 
         const linked = !!browser.relatedRead && related.has(url);
         if ((!urls.includes(url) && !linked) || !(error instanceof ReadError) || error.browserSource !== url ||
             (!url.startsWith('https://') && !error.browserTarget?.startsWith('https://'))) throw error;
-        if (linked && (!['TEXT_UNAVAILABLE', 'FETCH_FAILED'].includes(error.code) || error.proposedSource ||
-            (error.browserTarget && error.browserTarget !== url))) throw error;
+        if (linked && (!['TEXT_UNAVAILABLE', 'FETCH_FAILED'].includes(error.code) || error.proposedSource)) throw error;
         if (linked && browser.relatedRead === 'available') {
           requested.push(url);
           seedReads.set(url, { error });

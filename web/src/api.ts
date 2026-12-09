@@ -1,5 +1,8 @@
 import type { AnswerResponse, BrowserDocument, BrowserReadResult, CreateAnalysisRequest, DocumentSnapshot, FollowUpRequest } from '../../src/contracts.ts';
 import { maxBrowserTextBytes } from '../../src/contracts.ts';
+import { needsReadPermission } from '../../src/browser-permission.ts';
+import { cancelReadPermission, requestReadPermission, readPermissionDeclined, resetReadPermissionDecisions } from './read-permission.ts';
+import { secureCaptureUrl } from '../../src/link-import.ts';
 
 export interface AnalysisApi {
   create(input: CreateAnalysisRequest): Promise<AnswerResponse>;
@@ -14,13 +17,15 @@ export class RequestError extends Error {
   readonly targets: Record<string,string>;
   readonly proposals: Record<string,string>;
   readonly resumeToken?: string;
-  constructor(code: string, urls: string[] = [], targets: Record<string,string> = {}, proposals: Record<string,string> = {}, resumeToken?: string) {
+  readonly relatedUrls: string[];
+  constructor(code: string, urls: string[] = [], targets: Record<string,string> = {}, proposals: Record<string,string> = {}, resumeToken?: string, relatedUrls: string[] = []) {
     super(code);
     this.code = code;
     this.urls = urls;
     this.targets = targets;
     this.proposals = proposals;
     this.resumeToken = resumeToken;
+    this.relatedUrls = relatedUrls;
   }
 }
 
@@ -28,24 +33,58 @@ function endpoint(id: string) {
   return '/api/analyses/' + encodeURIComponent(id);
 }
 
-function browserDocument(url: string, target?: string): Promise<BrowserReadResult | null> {
+function browserDocument(url: string, target?: string, related = false): Promise<BrowserReadResult | null> {
   return new Promise(resolve => {
     const id = crypto.randomUUID();
+    let permissionId: string | undefined;
+    let grantReply: ((granted: boolean) => void) | undefined;
+    let settled = false;
+    const permissionTargets = new Set<string>();
     function finish(doc: BrowserReadResult | null) {
+      if (settled) return;
+      settled = true;
       clearTimeout(timer);
       window.removeEventListener('message', receive);
+      window.removeEventListener('pagehide', cancel);
+      if (permissionId) {
+        cancelReadPermission(permissionId);
+        window.postMessage({ type: 'toscan-permission-cancel', token: permissionId }, location.origin);
+      }
+      grantReply?.(false);
       resolve(doc);
     }
+    function cancel() { finish(null); }
     function receive(event: MessageEvent) {
-      if (event.origin !== location.origin || event.source !== window || event.data?.type !== 'toscan-read-result' ||
-          event.data.id !== id) return;
+      if (event.origin !== location.origin || event.source !== window) return;
+      if (event.data?.type === 'toscan-permission-result' && permissionId && event.data.id === permissionId) {
+        if (event.data.granted !== true && !grantReply) { finish(null); return; }
+        grantReply?.(event.data.granted === true);
+        return;
+      }
+      if (event.data?.type !== 'toscan-read-result' || event.data.id !== id) return;
+      const request = event.data.document;
+      if (needsReadPermission(request)) {
+        if (permissionId || request.url !== url || ![target, secureCaptureUrl(url)?.href].includes(request.target) ||
+            permissionTargets.has(request.target) || permissionTargets.size >= 2) { finish(null); return; }
+        permissionTargets.add(request.target);
+        permissionId = request.id;
+        void requestReadPermission(request, () => new Promise<boolean>(done => { grantReply = done; })).then(granted => {
+          if (settled) return;
+          if (!granted) { finish(null); return; }
+          permissionId = undefined;
+          grantReply = undefined;
+          window.postMessage({ type: 'toscan-permission-resume', id, token: request.id }, location.origin);
+        });
+        return;
+      }
       finish(event.data.document?.url === url ? event.data.document : null);
     }
     // The reader can wait for a redirect grant, then for hydration and
     // virtualized sections. Keep the bridge alive for those same bounded steps.
-    const timer = setTimeout(() => finish(null), target ? 200_000 : 90_000);
+    const timer = setTimeout(() => finish(null), target ? 230_000 : 150_000);
     window.addEventListener('message', receive);
-    window.postMessage({ type: 'toscan-read', id, url, target }, location.origin);
+    window.addEventListener('pagehide', cancel);
+    window.postMessage({ type: 'toscan-read', id, url, target, related }, location.origin);
   });
 }
 
@@ -61,7 +100,7 @@ function workspaceReadUrls(): string[] {
 type DocumentReader = {
   confirmDestination?(source: string, target: URL): Promise<boolean>;
   authorize(urls: string[]): Promise<string[]>;
-  read(url: string, target?: string): Promise<BrowserReadResult | null>;
+  read(url: string, target?: string, related?: boolean): Promise<BrowserReadResult | null>;
 };
 
 export function createHttpApi(origin = '', reader?: DocumentReader): AnalysisApi {
@@ -69,7 +108,8 @@ export function createHttpApi(origin = '', reader?: DocumentReader): AnalysisApi
     const response = await fetch(origin + url, { credentials: origin ? 'include' : 'same-origin', ...options });
     if (!response.ok) {
       const body = await response.json().catch(() => null);
-      throw new RequestError(typeof body?.error?.code === 'string' ? body.error.code : String(response.status), Array.isArray(body?.error?.urls) ? body.error.urls : [], body?.error?.targets ?? {}, body?.error?.proposals ?? {}, body?.error?.resumeToken);
+      throw new RequestError(typeof body?.error?.code === 'string' ? body.error.code : String(response.status), Array.isArray(body?.error?.urls) ? body.error.urls : [], body?.error?.targets ?? {}, body?.error?.proposals ?? {}, body?.error?.resumeToken,
+        Array.isArray(body?.error?.relatedUrls) ? body.error.relatedUrls : []);
     }
     if (response.status === 204) return undefined as T;
     return response.json();
@@ -80,76 +120,70 @@ export function createHttpApi(origin = '', reader?: DocumentReader): AnalysisApi
   }
 
   async function submit(url: string, input: CreateAnalysisRequest | FollowUpRequest, selected: string[]) {
+    resetReadPermissionDecisions();
     const allowed = reader ? await reader.authorize(selected) : workspaceReadUrls();
     const browserReadUrls = selected.map(u => new URL(u).href).filter(u => allowed.includes(u));
-    try {
-      return await post<AnswerResponse>(url, browserReadUrls.length ? { ...input, browserReadUrls } : input);
-    } catch (error) {
-      if (!(error instanceof RequestError) || error.code !== 'BROWSER_READ_NEEDED') throw error;
-      const read = reader?.read ?? browserDocument;
-      const requested = browserReadUrls.filter(url => error.urls.includes(url));
-      const sources = new Map<string, string>();
-      // Tabs from the same site share cookies and storage during application startup.
-      // Keep their captures independent while allowing other sites to render concurrently.
-      const pendingByOrigin = new Map<string, Promise<BrowserReadResult | null>>();
-      function capture(original: string, target?: string) {
-        const origin = new URL(target ?? original).origin;
-        const previous = pendingByOrigin.get(origin) ?? Promise.resolve(null);
-        const pending = previous.then(() => read(original, target)).catch(() => null);
-        pendingByOrigin.set(origin, pending);
-        return pending;
-      }
-      const docs = await Promise.all(requested.map(async original => {
-        const proposal = error.proposals[original];
-        if (!proposal) return capture(original, error.targets[original]);
-        const target = URL.parse(proposal);
-        if (!target || target.protocol !== 'https:' || target.username || target.password || !target.port ||
-            target.origin === new URL(original).origin) return null;
-        if (!window.confirm(`此协议跳转到以下地址。是否将它作为新的协议来源？\n\n${target.href}\n\n确认后 ToScan 将读取此地址，并将相关段落和问题发送给模型。`)) return null;
-        sources.set(original, target.href);
-        if (!reader?.confirmDestination || !await reader.confirmDestination(original, target)) return null;
-        const captured = await capture(target.href);
-        return captured && 'text' in captured && captured.url === target.href && captured.finalUrl === target.href ? captured : null;
-      }));
-      // A background tab can fail to finish rendering while its siblings are loading.
-      // Only retry missing same-origin captures; never repeat a destination permission prompt.
-      if (docs.length > 1 && docs.some(doc => doc && 'text' in doc)) {
-        for (const [i, original] of requested.entries()) {
-          const target = error.targets[original];
-          if (docs[i] || error.proposals[original] ||
-              (target && new URL(target).origin !== new URL(original).origin)) continue;
-          docs[i] = await read(original, target).catch(() => null);
+    const browserAvailable = !!reader || document.documentElement.dataset.toscanBrowserReader === 'available';
+    const read = reader?.read ?? browserDocument;
+    let confirmed = input;
+    let payload: object = { ...input, ...(browserReadUrls.length && { browserReadUrls }),
+      ...(browserAvailable && { relatedRead: 'available' }) };
+    const browserDocuments: BrowserDocument[] = [];
+    const pendingByOrigin = new Map<string, Promise<BrowserReadResult | null>>();
+    function capture(original: string, target?: string, related = false) {
+      if (readPermissionDeclined(original, target)) return Promise.resolve(null);
+      const site = new URL(target ?? original).origin;
+      const previous = pendingByOrigin.get(site) ?? Promise.resolve(null);
+      const pending = previous.then(() => read(original, target, related)).catch(() => null);
+      pendingByOrigin.set(site, pending);
+      return pending;
+    }
+    // At most one selected-material pass and one bounded related-material pass.
+    // Preserve the server continuation instead of starting a new user turn.
+    for (let pass = 0; ; pass++) {
+      try { return await post<AnswerResponse>(url, payload); }
+      catch (error) {
+        if (!(error instanceof RequestError) || error.code !== 'BROWSER_READ_NEEDED' || !browserAvailable || pass >= 2) throw error;
+        const roots = new Set(selected.map(value => new URL(value).href));
+        const requested = [...new Set(error.urls)].filter(address => browserReadUrls.includes(address) ||
+          (!!error.resumeToken && error.relatedUrls.includes(address) && !roots.has(address) && URL.parse(address)?.protocol === 'https:')).slice(0, 5);
+        const hasRelated = requested.some(address => !roots.has(address));
+        const sources = new Map<string, string>();
+        const docs = await Promise.all(requested.map(async original => {
+          const proposal = error.proposals[original];
+          if (!proposal) return capture(original, error.targets[original], !roots.has(original));
+          const target = URL.parse(proposal);
+          if (!roots.has(original) || !target || target.protocol !== 'https:' || target.username || target.password || !target.port ||
+              target.origin === new URL(original).origin) return null;
+          if (!window.confirm(`此协议跳转到以下地址。是否将它作为新的协议来源？\n\n${target.href}\n\n确认后 ToScan 将读取此地址，并将相关段落和问题发送给模型。`)) return null;
+          sources.set(original, target.href);
+          if (!reader?.confirmDestination || !await reader.confirmDestination(original, target)) return null;
+          const captured = await capture(target.href);
+          return captured && 'text' in captured && captured.url === target.href && captured.finalUrl === target.href ? captured : null;
+        }));
+        // Retry a failed batch capture, but never repeat a declined permission.
+        if (docs.length > 1 && docs.some(doc => doc && 'text' in doc)) {
+          for (const [i, original] of requested.entries()) {
+            const target = error.targets[original];
+            if (docs[i] || !roots.has(original) || error.proposals[original] || readPermissionDeclined(original, target) ||
+                (target && new URL(target).origin !== new URL(original).origin)) continue;
+            docs[i] = await capture(original, target);
+          }
         }
-      }
-      for (const [i, doc] of docs.entries()) {
-        if (!doc || !('pdfUrl' in doc) || doc.url !== requested[i]) continue;
-        const pdf = URL.parse(doc.pdfUrl);
-        if (!pdf || pdf.protocol !== 'https:' || pdf.username || pdf.password || pdf.port || pdf.search || pdf.hash ||
-            !/\.pdf$/i.test(pdf.pathname)) continue;
-        if (window.confirm(`所选页面用一份 PDF 展示《${doc.title}》。是否使用以下原件回答本次问题？\n\n${pdf.href}\n\nToScan 将读取这份文件，并将相关段落和问题发送给模型。`))
-          sources.set(doc.url, pdf.href);
-      }
-      const browserDocuments = docs.filter((d): d is BrowserDocument => !!d && 'text' in d &&
-        new TextEncoder().encode(d.text).length <= maxBrowserTextBytes);
-      const urls = selected.map(original => sources.get(new URL(original).href) ?? original);
-      const confirmed = 'urls' in input ? { ...input, urls } : { ...input, additionalUrls: urls };
-      const payload = { ...confirmed, browserDocuments, ...(error.resumeToken && {resumeToken: error.resumeToken}) };
-      const linked = new Set(browserDocuments.filter(d => new URL(d.url).origin === new URL(d.finalUrl).origin)
-        .flatMap(d => (d.links ?? []).filter(l => new URL(l.url).origin === new URL(d.url).origin).map(l => l.url)));
-      if (!linked.size) return post<AnswerResponse>(url, payload);
-      try {
-        return await post<AnswerResponse>(url, { ...payload, relatedRead: 'available' });
-      } catch (related) {
-        if (!(related instanceof RequestError) || related.code !== 'BROWSER_READ_NEEDED' || !related.resumeToken) throw related;
-        const extra: BrowserDocument[] = [];
-        for (const address of new Set(related.urls)) {
-          if (!linked.has(address) || urls.includes(address)) continue;
-          const doc = await capture(address, address);
-          if (doc && 'text' in doc && doc.url === address && doc.finalUrl === address &&
-              new TextEncoder().encode(doc.text).length <= maxBrowserTextBytes) extra.push(doc);
+        for (const [i, doc] of docs.entries()) {
+          if (!doc || !('pdfUrl' in doc) || doc.url !== requested[i] || !roots.has(doc.url)) continue;
+          const pdf = URL.parse(doc.pdfUrl);
+          if (!pdf || pdf.protocol !== 'https:' || pdf.username || pdf.password || pdf.port || pdf.search || pdf.hash || !/\.pdf$/i.test(pdf.pathname)) continue;
+          if (window.confirm(`所选页面用一份 PDF 展示《${doc.title}》。是否使用以下原件回答本次问题？\n\n${pdf.href}\n\nToScan 将读取这份文件，并将相关段落和问题发送给模型。`)) sources.set(doc.url, pdf.href);
         }
-        return post<AnswerResponse>(url, { ...payload, relatedRead: 'complete', resumeToken: related.resumeToken,
-          browserDocuments: [...browserDocuments, ...extra] });
+        for (const doc of docs) {
+          if (doc && 'text' in doc && new TextEncoder().encode(doc.text).length <= maxBrowserTextBytes &&
+              !browserDocuments.some(existing => existing.url === doc.url)) browserDocuments.push(doc);
+        }
+        const urls = selected.map(original => sources.get(new URL(original).href) ?? original);
+        confirmed = 'urls' in confirmed ? { ...confirmed, urls } : { ...confirmed, additionalUrls: urls };
+        payload = { ...confirmed, browserDocuments, ...(error.resumeToken && { resumeToken: error.resumeToken }),
+          relatedRead: hasRelated || pass === 1 || !requested.length ? 'complete' : 'available' };
       }
     }
   }

@@ -7,6 +7,7 @@ import { errorCode, requestMessage } from './api.ts';
 import type { AnalysisApi } from './api.ts';
 import { AnswerView } from './AnswerView.tsx';
 import { EvidencePane } from './EvidencePane.tsx';
+import { ReadPermissionPrompts } from './ReadPermissionPrompts.tsx';
 import { emptyDraft, emptyWorkspace, loadWorkspace, saveWorkspace, selectCitation } from './workspace.ts';
 import type { EvidenceSelection } from './workspace.ts';
 
@@ -204,6 +205,7 @@ export function App({ api, mockControls, feedbackUrl, storageKey, linkPicker }: 
     </div>
     {pending === 'submit' && <p className="sr-only" role="status">正在分析，请稍候。</p>}
     {error && <p className="error-banner" role="alert"><CircleAlert size={17} aria-hidden="true" />{error}</p>}
+    <ReadPermissionPrompts />
   </form>;
 
   return <>

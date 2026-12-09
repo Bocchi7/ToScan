@@ -16,7 +16,7 @@ export type BrowserReadResult = BrowserDocument | { url: string; title: string; 
 export interface BrowserReadOptions {
   resumeToken?: string;
   relatedRead?: 'available' | 'complete';
-  // Only URLs explicitly selected in the importing extension are eligible.
+  // Explicit URLs in this submission that can use the connected extension.
   browserReadUrls?: string[];
   browserDocuments?: BrowserDocument[];
 }

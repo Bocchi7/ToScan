@@ -1,6 +1,27 @@
 import { expect, test } from '@playwright/test';
 import { createHttpApi } from '../../web/src/api.ts';
 
+test('inline permissions merge a site request and expire without requesting browser access', async ({ page }) => {
+  await page.clock.install();
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: '分析用户协议' })).toBeVisible();
+  await page.evaluate(async () => {
+    const modulePath = '/src/read-permission.ts';
+    const { requestReadPermission } = await import(modulePath);
+    const request = { kind: 'permission-required', id: 'first', url: 'https://source.example/a',
+      target: 'https://destination.example/policy', expires: Date.now() + 1000 };
+    const grant = () => { throw Error('Unexpected permission request'); };
+    (window as any).permissionResult = Promise.all([
+      requestReadPermission(request, grant),
+      requestReadPermission({ ...request, id: 'second', target: 'https://destination.example/terms' }, grant),
+    ]);
+  });
+  await expect(page.getByRole('button', { name: '申请读取权限' })).toHaveCount(1);
+  await page.clock.fastForward(1100);
+  expect(await page.evaluate(() => (window as any).permissionResult)).toEqual([false, false]);
+  await expect(page.getByText('授权等待已超时，本次未读取该材料。')).toBeVisible();
+});
+
 test('a separately confirmed source retains its own URL and permission', async ({page}) => {
   await page.goto('/');
   const original = 'https://example.org/privacy';
@@ -80,7 +101,7 @@ test('panel retries only selected, authorized URLs and preserves the analysis wh
     });
     const input = { urls: [url], question: 'Who can see my profile?', consentToModel: true as const };
     expect((await api.create(input)).analysisId).toBe('a1');
-    expect(posts).toEqual([{ ...input, browserReadUrls: [url] }, { ...input, browserDocuments: [], resumeToken: 'turn-token' }]);
+    expect(posts).toEqual([{ ...input, browserReadUrls: [url], relatedRead: 'available' }, { ...input, browserDocuments: [], resumeToken: 'turn-token', relatedRead: 'available' }]);
     expect(reads).toEqual([url]);
   } finally {
     globalThis.fetch = fetch;
