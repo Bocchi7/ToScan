@@ -1,3 +1,4 @@
+import { withTrace, trace } from '../diagnostics.ts';
 import { randomUUID } from 'node:crypto';
 import config from '../../config/default.json' with { type: 'json' };
 import type { Analyze } from '../analysis/contracts.ts';
@@ -104,59 +105,76 @@ export function createService(analyze: Analyze, read: PageReader, limits = confi
     return record;
   }
   async function run(record: Conversation, request: BrowserReadOptions & { question: string; urls: string[] }, sid?: string, recordId?: string) {
-    if (record.pending) return fail('ANALYSIS_BUSY');
-    const controller = new AbortController();
-    record.pending = controller;
-    active.add(controller);
-    const timeout = setTimeout(() => controller.abort(new DOMException('Analysis timeout', 'TimeoutError')), limits.analysisTimeoutMs);
-    const { signal } = controller;
-    let onAbort: () => void = () => {};
-    const aborted = new Promise<never>((_, reject) => {
-      onAbort = () => reject(signal.reason);
-      signal.addEventListener('abort', onAbort, { once: true });
+    return withTrace('request', async () => {
+      if (record.pending) return fail('ANALYSIS_BUSY');
+      trace('request.start', { analysisId: record.id, selectedCount: request.urls.length,
+        continuation: !!request.resumeToken, timeoutMs: limits.analysisTimeoutMs });
+      const controller = new AbortController();
+      record.pending = controller;
+      active.add(controller);
+      const timeout = setTimeout(() => {
+        trace('request.timeout', { source: 'analysis_deadline', timeoutMs: limits.analysisTimeoutMs });
+        controller.abort(new DOMException('Analysis timeout', 'TimeoutError'));
+      }, limits.analysisTimeoutMs);
+      const { signal } = controller;
+      let onAbort: () => void = () => {};
+      const aborted = new Promise<never>((_, reject) => {
+        onAbort = () => reject(signal.reason);
+        signal.addEventListener('abort', onAbort, { once: true });
+      });
+      try {
+        let resumed: SeedReads | undefined;
+        const token = request.resumeToken;
+        const entry = token && retries.get(token);
+        if (token && entry && entry.sid === sid && entry.recordId === recordId &&
+            entry.revision === record.history.length && entry.question === request.question &&
+            (request.relatedRead !== 'complete' || JSON.stringify(entry.selected) === JSON.stringify(request.urls))) {
+          resumed = entry.reads;
+          discard(token);
+        }
+        if (request.browserDocuments?.some(doc => !request.urls.includes(doc.url) &&
+            !(resumed && entry && entry.requested.includes(doc.url)))) {
+          trace('request.error', { code: 'INVALID_INPUT' });
+          return fail('INVALID_INPUT');
+        }
+        const result = await Promise.race([aborted, analyzeTurn(record, request.question, request.urls, signal, analyze, read, limits, request, resumed)]);
+        signal.throwIfAborted();
+        record.materials = result.materials;
+        record.byUrl = result.byUrl;
+        record.history = [...record.history, { question: request.question, answer: result.answer }];
+        trace('request.end', { findings: result.answer.findings.length, gaps: result.answer.gaps.length });
+        return ok(result.answer);
+      } catch (error) {
+        if (signal.aborted) {
+          trace('request.error', { code: signal.reason?.name === 'TimeoutError' ? 'ANALYSIS_TIMEOUT' : 'CANCELLED', source: 'host_signal' });
+          return fail(signal.reason?.name === 'TimeoutError' ? 'ANALYSIS_TIMEOUT' : 'NOT_FOUND');
+        }
+        if (error instanceof BrowserReadNeeded) {
+          trace('request.pause', { reason: 'BROWSER_READ_NEEDED', requestedCount: error.urls.length });
+          // Hold only short-lived continuation state. Older clients and evicted
+          // continuations still use the ordinary validated reader.
+          const oldest = retries.keys().next();
+          if (retries.size >= 16 && !oldest.done) discard(oldest.value);
+          const resumeToken = randomUUID();
+          const timer = setTimeout(() => discard(resumeToken), 240_000).unref();
+          retries.set(resumeToken, {sid, recordId, revision: record.history.length, question: request.question, reads: error.seedReads, selected: request.urls, requested: error.urls, timer});
+          return { ok: false as const, code: 'BROWSER_READ_NEEDED' as const, urls: error.urls, resumeToken,
+            ...(error.urls.some(url => !request.urls.includes(url)) && { relatedUrls: error.urls.filter(url => !request.urls.includes(url)) }),
+            ...(Object.keys(error.targets).length && { targets: error.targets }),
+            ...(Object.keys(error.proposals).length && { proposals: error.proposals }) };
+        }
+        trace('request.error', { code: error instanceof AnalysisError ? error.code : 'ANALYSIS_FAILED',
+          ...(error instanceof AnalysisError && error.code === 'MODEL_TIMEOUT' ? { source: 'model_request' } : {}) });
+        if (error instanceof AnalysisError && error.code === 'MODEL_TIMEOUT') return fail('ANALYSIS_TIMEOUT');
+        if (error instanceof AnalysisError && error.code === 'INPUT_TOO_LONG') return fail('INVALID_INPUT');
+        return fail('ANALYSIS_FAILED');
+      } finally {
+        signal.removeEventListener('abort', onAbort);
+        clearTimeout(timeout);
+        active.delete(controller);
+        record.pending = undefined;
+      }
     });
-    try {
-      let resumed: SeedReads | undefined;
-      const token = request.resumeToken;
-      const entry = token && retries.get(token);
-      if (token && entry && entry.sid === sid && entry.recordId === recordId &&
-          entry.revision === record.history.length && entry.question === request.question &&
-          (request.relatedRead !== 'complete' || JSON.stringify(entry.selected) === JSON.stringify(request.urls))) {
-        resumed = entry.reads;
-        discard(token);
-      }
-      if (request.browserDocuments?.some(doc => !request.urls.includes(doc.url) &&
-          !(resumed && entry && entry.requested.includes(doc.url)))) return fail('INVALID_INPUT');
-      const result = await Promise.race([aborted, analyzeTurn(record, request.question, request.urls, signal, analyze, read, limits, request, resumed)]);
-      signal.throwIfAborted();
-      record.materials = result.materials;
-      record.byUrl = result.byUrl;
-      record.history = [...record.history, { question: request.question, answer: result.answer }];
-      return ok(result.answer);
-    } catch (error) {
-      if (signal.aborted) return fail(signal.reason?.name === 'TimeoutError' ? 'ANALYSIS_TIMEOUT' : 'NOT_FOUND');
-      if (error instanceof BrowserReadNeeded) {
-        // Hold only short-lived continuation state. Older clients and evicted
-        // continuations still use the ordinary validated reader.
-        const oldest = retries.keys().next();
-        if (retries.size >= 16 && !oldest.done) discard(oldest.value);
-        const resumeToken = randomUUID();
-        const timer = setTimeout(() => discard(resumeToken), 240_000).unref();
-        retries.set(resumeToken, {sid, recordId, revision: record.history.length, question: request.question, reads: error.seedReads, selected: request.urls, requested: error.urls, timer});
-        return { ok: false as const, code: 'BROWSER_READ_NEEDED' as const, urls: error.urls, resumeToken,
-          ...(error.urls.some(url => !request.urls.includes(url)) && { relatedUrls: error.urls.filter(url => !request.urls.includes(url)) }),
-          ...(Object.keys(error.targets).length && { targets: error.targets }),
-          ...(Object.keys(error.proposals).length && { proposals: error.proposals }) };
-      }
-      if (error instanceof AnalysisError && error.code === 'MODEL_TIMEOUT') return fail('ANALYSIS_TIMEOUT');
-      if (error instanceof AnalysisError && error.code === 'INPUT_TOO_LONG') return fail('INVALID_INPUT');
-      return fail('ANALYSIS_FAILED');
-    } finally {
-      signal.removeEventListener('abort', onAbort);
-      clearTimeout(timeout);
-      active.delete(controller);
-      record.pending = undefined;
-    }
   }
 
   return {

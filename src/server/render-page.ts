@@ -1,3 +1,4 @@
+import { trace, safeUrl } from '../diagnostics.ts';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright';
 import config from '../../config/default.json' with { type: 'json' };
@@ -82,6 +83,7 @@ export async function renderPage(initial: WebResource, parent: AbortSignal, read
     const inlineRewrite = initialPage.rewritesVisibleText && initialPage.paragraphs.some(p => p.text.length >= 100);
     const beforeRewrite = inlineRewrite ? initialPage.paragraphs.map(p => p.text).join('\n') : undefined;
     let first = true;
+    let lastAssessment: string | undefined;
     let documentMove: string | undefined;
     let proposedSource: string | undefined;
     let remaining = limits.maxResponseBytes;
@@ -168,6 +170,10 @@ export async function renderPage(initial: WebResource, parent: AbortSignal, read
       if (html === null || Buffer.byteLength(html) > limits.maxResponseBytes) throw new ReadError('TEXT_UNAVAILABLE');
       const result = extractPage(html, initial.url, true);
       const assessment = assessBody(result, true);
+      if (assessment.reason !== lastAssessment) {
+        trace('material.assessment', { url: safeUrl(initial.url), stage: 'rendered', ...assessment, paragraphCount: result.paragraphs.length });
+        lastAssessment = assessment.reason;
+      }
       let switchedPanel = true;
       if (initialParagraphs) {
         const current = compact(result.paragraphs.map(p => p.text).join(''));

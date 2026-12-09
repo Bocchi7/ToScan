@@ -136,3 +136,26 @@ Bob 只检查草稿结构，不核验引用是否真实存在，也不保证引�
 缩减通过 excerptNotice、excerptOmitted 或 omittedParagraphIds 标记；老读取的范围和搜索关键词仍留在工具记录中，可据此补读。来源标题、候选、工具错误、调用/结果配对、assistant 思考内容及问题/历史不被静默截断。若这些必要消息和最新补读原文自身已超过预算，调用模型前报 INPUT_TOO_LONG。
 
 这是确定性的证据选择，不是语义摘要或自动 compact。优先级不能保证识别所有关键证据；已移出的正文可以重新读取。历史、候选元数据和思考内容仍可能使输入超限。
+
+
+### 调试日志
+
+在 `.env` 设置 `TOSCAN_DEBUG_LOG=1`，重启后端；或使用 `TOSCAN_DEBUG_LOG=1 npm run dev` 临时开启。日志逐行输出到启动服务的终端（stderr，前缀 `[toscan]`），不会自动创建日志文件。关闭时移除配置或设为 `0`。fixture 也可用 `TOSCAN_DEBUG_LOG=1 npm run analysis:fixture -- --mock local-read` 查看无模型费用的示例。
+
+每条记录包含 `time`、`traceId`、`spanId`、`scope`、`event`、`elapsedMs`。同一次后端执行中的材料读取和模型循环共享 traceId，不同并发请求隔离；一次浏览器补读恢复会开始新的后端执行与 traceId。elapsedMs 是当前 request/analysis 范围内的累计耗时，durationMs 是单个阶段耗时。
+
+| 事件 | 主要字段及含义 |
+| --- | --- |
+| `request.start/end/error/pause` | 后端执行开始、完成、失败或等待浏览器补读；开始时记录整体 timeoutMs。 |
+| `material.start/end/error/browser` | 材料读取耗时、段落数、字符数、失败代码，以及采用浏览器正文。URL 去掉账号、查询参数和片段。 |
+| `context.prepared` | 每次发送模型前的 beforeChars、afterChars、maxInputChars；包含消息与工具定义，单位是字符而非 token。初始预留和筛选已在 buildPrompt 中完成。 |
+| `model.start/end/error` | 第几次模型调用、已用工具轮数、是否修复、耗时及结果类型。 |
+| `model.config/response/transport_error` | 实际模型和单次超时设置；finishReason、服务商返回的 token 用量（若有）；传输失败的 HTTP 状态（若有）。 |
+| `tool.start/end` | 工具名、受长度限制的已知参数字段、结果数量/错误码和大小。readRelated 会合并批量执行，因此 batchDurationMs 表示整批工具耗时，不是每个工具单独计时。 |
+| `tools.error/pause` | 工具批次失败或需浏览器补读；不会打印原始异常内容。 |
+| `validation.repair` | 最终 JSON 校验失败，进入一次修复。 |
+| `analysis.end/error/pause` | 分析结束、失败阶段或续读暂停；记录模型调用次数和工具轮数。 |
+| `model.timeout` | 单次模型请求超时，source 为 model_request。 |
+| `request.timeout` | 后端执行总时限耗尽，source 为 analysis_deadline；此时 model.error 中可能显示 CANCELLED_BY_HOST。 |
+
+默认关闭；开启后记录搜索关键词和段落/候选 ID，不记录完整问题、协议正文、回答、模型思考文本、Cookie、补读 token 或 API Key。日志写入失败不影响分析，超时配置不会因为开启日志而变化。

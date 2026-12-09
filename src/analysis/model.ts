@@ -1,3 +1,4 @@
+import { trace } from '../diagnostics.ts';
 import OpenAI from 'openai';
 import type { ChatCompletionCreateParamsNonStreaming } from 'openai/resources/chat/completions';
 import defaults from '../../config/default.json' with { type: 'json' };
@@ -118,12 +119,21 @@ export function createChatModel(options: ChatModelOptions, fetcher: typeof fetch
         thinking: { type: thinking },
         ...(thinking === 'enabled' ? { reasoning_effort: reasoningEffort } : {}),
       };
+      trace('model.config', { model, timeoutMs, thinking, ...(thinking === 'enabled' ? { reasoningEffort } : {}) });
       try {
         const payload: unknown = await client.chat.completions.create(request, { signal });
         signal.throwIfAborted();
         const choice = record(payload) && Array.isArray(payload.choices) ? payload.choices[0] : undefined;
         const message = record(choice) ? choice.message : undefined;
         const calls = record(message) ? message.tool_calls : undefined;
+        const usage = record(payload) && record(payload.usage) ? payload.usage : undefined;
+        const details = usage && record(usage.completion_tokens_details) ? usage.completion_tokens_details : undefined;
+        const numeric = (value: unknown) => typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+        trace('model.response', {
+          finishReason: record(choice) && ['stop', 'length', 'tool_calls', 'content_filter', 'function_call'].includes(String(choice.finish_reason)) ? choice.finish_reason : 'unknown',
+          promptTokens: numeric(usage?.prompt_tokens), completionTokens: numeric(usage?.completion_tokens),
+          reasoningTokens: numeric(details?.reasoning_tokens), totalTokens: numeric(usage?.total_tokens),
+        });
         const toolResponse = input.allowTools && record(choice) && choice.finish_reason === 'tool_calls'
           && Array.isArray(calls) && calls.length > 0 && calls.every(isToolCall)
           && new Set(calls.map(call => call.id)).size === calls.length;
@@ -134,8 +144,6 @@ export function createChatModel(options: ChatModelOptions, fetcher: typeof fetch
           || (message.content != null && typeof message.content !== 'string')
           || (message.reasoning_content != null && typeof message.reasoning_content !== 'string')
           || (!toolResponse && !answerResponse)) {
-          const usage = record(payload) && record(payload.usage) ? payload.usage : undefined;
-          const details = usage && record(usage.completion_tokens_details) ? usage.completion_tokens_details : undefined;
           throw new AnalysisError('MODEL_RESPONSE_INVALID', '模型响应无效：可能被截断、拒答、缺少答案或包含非法工具调用。', {
             finishReason: record(choice) && typeof choice.finish_reason === 'string' ? choice.finish_reason : null,
             rawContent: record(message) && typeof message.content === 'string' ? message.content : null,
@@ -157,6 +165,7 @@ export function createChatModel(options: ChatModelOptions, fetcher: typeof fetch
       } catch (error) {
         input.signal.throwIfAborted();
         if (signal.aborted || error instanceof OpenAI.APIConnectionTimeoutError) {
+          trace('model.timeout', { source: 'model_request', timeoutMs });
           throw new AnalysisError('MODEL_TIMEOUT', '模型调用超时。');
         }
         if (error instanceof AnalysisError) throw error;
@@ -165,6 +174,7 @@ export function createChatModel(options: ChatModelOptions, fetcher: typeof fetch
         }
         // SDK errors can contain provider bodies; expose only a controlled message.
         const status = error instanceof OpenAI.APIError ? error.status : undefined;
+        trace('model.transport_error', { code: 'MODEL_REQUEST_FAILED', status });
         throw new AnalysisError('MODEL_REQUEST_FAILED', status
           ? `模型服务请求失败（HTTP ${status}）。` : '无法完成模型请求。');
       }
