@@ -4,7 +4,7 @@ import type {
 
 type ServiceErrorCode = ErrorResponse['error']['code'];
 
-export type ServiceResult<T> = { ok: true; value: T } | { ok: false; code: ServiceErrorCode; urls?: string[]; targets?: Record<string,string>; proposals?: Record<string,string>; resumeToken?: string };
+export type ServiceResult<T> = { ok: true; value: T } | { ok: false; code: ServiceErrorCode; urls?: string[]; relatedUrls?: string[]; targets?: Record<string,string>; proposals?: Record<string,string>; resumeToken?: string };
 
 export interface CreatedAnalysis {
   answer: AnswerResponse;

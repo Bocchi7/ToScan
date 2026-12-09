@@ -29,6 +29,12 @@ export interface ExtractedPage {
   hasLanguageRoutes?: true;
   rewritesVisibleText?: true;
   awaitingPublishedProse?: true;
+  contentSignals?: {
+    emptyContentRoot: boolean;
+    titleOnly: boolean;
+    hasExecutableScripts: boolean;
+    visibilityUncertain: boolean;
+  };
   hasUrlSelectedPanels?: true;
 }
 
@@ -147,12 +153,16 @@ export function extractPage(html: string, url: string, rendered = false): Extrac
   const visibilityClasses = new Set<string>();
   const toggledClasses = new Set<string>();
   let hasUrlSelectedPanels = false;
+  let hasExecutableScripts = false;
+  let visibilityUncertain = false;
   let base = url;
   let baseFound = false;
   const links = new Map<string, string>();
   visit(tree, node => {
     if (!('tagName' in node)) return;
     const tag = node.tagName;
+    if (tag === 'script' && /^(?:|module|(?:text|application)\/(?:java|ecma)script)$/i.test(attribute(node, 'type')?.trim() ?? '') &&
+        (attribute(node, 'src') || node.childNodes.some(child => 'value' in child && child.value.trim()))) hasExecutableScripts = true;
     if (directoryHome && tag === 'a' && attribute(node, 'href') === '#') {
       const label = textOf(node);
       if (/^(privacy (notice|policy)|terms of (use|service))$/i.test(label)) noticeLabels.add(label);
@@ -498,6 +508,7 @@ export function extractPage(html: string, url: string, rendered = false): Extrac
         (!disclosureRegions.has(node) && (styledHidden(node) || attribute(node, 'hidden') !== undefined || attribute(node, 'aria-hidden') === 'true') &&
           !disclosureIds.has(attribute(node, 'id') ?? ''))) return false;
     if (!rendered && node.tagName === 'p' && attribute(node, 'class')?.split(/\s+/).includes('visually-hidden')) needsVisibilityCheck = true;
+    if (!rendered && !visibilityUncertain && attribute(node, 'class') && textOf(node)) visibilityUncertain = true;
     if (tabPanels.has(node)) parentSections.set(node, section);
     if (node.tagName === 'span' && /^x{2,}$/i.test(textOf(node).trim()) &&
         attribute(node, 'class')?.split(/\s+/).some(name => substitutedClasses.has(name))) needsVisibilityCheck = true;
@@ -607,7 +618,15 @@ export function extractPage(html: string, url: string, rendered = false): Extrac
     const content = extractPage('<main>' + published.document + '</main>', url);
     if (content.paragraphs.length) return { ...content, title };
   }
-  return { url, title: title || new URL(url).hostname, paragraphs, ...(hasDeferredText ? { hasDeferredText: true } : {}),
+  // Signals describe structure, not completeness. An arbitrary empty div is not
+  // a content root, and a script alone does not make published prose unreadable.
+  const emptyContentRoot = root !== tree && 'tagName' in root && !textOf(root).trim();
+  const titleOnly = !!title && paragraphs.length > 0 &&
+    paragraphs.every(p => p.text.replace(/\s/gu, '') === title.replace(/\s/gu, ''));
+  return { url, title: title || new URL(url).hostname, paragraphs,
+    ...((emptyContentRoot || titleOnly || hasExecutableScripts || visibilityUncertain) && {
+      contentSignals: { emptyContentRoot, titleOnly, hasExecutableScripts, visibilityUncertain },
+    }), ...(hasDeferredText ? { hasDeferredText: true } : {}),
     ...(rewritesVisibleText && legalPage ? { rewritesVisibleText: true } : {}),
     ...(hasUrlSelectedPanels ? { hasUrlSelectedPanels: true } : {}),
     ...(hasLanguageRoutes ? { hasLanguageRoutes: true as const } : {}),

@@ -1,3 +1,4 @@
+import { trace, safeUrl } from '../diagnostics.ts';
 import { AnalysisContinuation } from '../analysis/errors.ts';
 import type { Analyze, AnalysisInput, DraftAnswer, Material, ReadResult, RelatedResult } from '../analysis/contracts.ts';
 import type { AnswerResponse, BrowserReadOptions, CitationRef, Gap } from '../contracts.ts';
@@ -87,6 +88,8 @@ export async function analyzeTurn(record: Conversation, question: string, urls: 
     }
   }
   async function readUrl(url: string): Promise<PageOutcome> {
+    const started = performance.now();
+    trace('material.start', { url: safeUrl(url), source: urls.includes(url) ? 'selected' : 'related' });
     try {
       const browserAvailable = (browser.relatedRead && related.has(url)) || urls.includes(url) && (browser.browserReadUrls?.includes(url) ||
         browser.browserDocuments?.some(doc => doc.url === url));
@@ -94,8 +97,15 @@ export async function analyzeTurn(record: Conversation, question: string, urls: 
         ? () => renderAttempts++ < limits.maxRenderAttempts
         : () => relatedRenderAttempts++ < Math.min(limits.maxRenderAttempts, limits.maxLookupRounds);
       const page = await read(url, signal, claimRender, !!browserAvailable);
+      trace('material.end', { url: safeUrl(url), durationMs: Math.round(performance.now() - started),
+        paragraphCount: page.paragraphs.length, textChars: page.paragraphs.reduce((sum, p) => sum + p.text.length, 0) });
       return { page };
-    } catch (error) { return { error }; }
+    } catch (error) {
+      trace('material.error', { url: safeUrl(url), durationMs: Math.round(performance.now() - started),
+        code: signal.aborted ? 'CANCELLED_BY_HOST' : error instanceof ReadError ? error.code : 'FETCH_FAILED',
+        browserFallbackEligible: error instanceof ReadError && !!error.browserSource });
+      return { error };
+    }
   }
   function register(material: Material) {
     for (const entry of material.candidates) candidates.set(entry.id, entry.url);
@@ -144,6 +154,7 @@ export async function analyzeTurn(record: Conversation, question: string, urls: 
         page = { url: capture.finalUrl, title: capture.title, links: capture.links ?? [],
           paragraphs: lines.map((text, i) => ({ id: 'p' + (i + 1), section: null, text })) };
         fromBrowser = true;
+        trace('material.browser', { url: safeUrl(url), paragraphCount: page.paragraphs.length, textChars: capture.text.length });
       }
       signal.throwIfAborted();
       const material = (!fromBrowser ? byUrl.get(page.url) : undefined) ?? {

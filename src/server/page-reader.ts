@@ -1,7 +1,8 @@
+import { trace, safeUrl } from '../diagnostics.ts';
 import config from '../../config/default.json' with { type: 'json' };
 import { extractPage, type ExtractedPage } from './extract.ts';
 import { ReadError, readPublicResource, resolvePublicTargets, type WebResource } from './public-web.ts';
-import { hasBody, renderPage } from './render-page.ts';
+import { assessBody, hasBody, renderPage } from './render-page.ts';
 import { readBilibiliPolicy } from './bilibili-policy.ts';
 import { readTencentRule } from './tencent-rule.ts';
 import { readNetdiskPolicy } from './netdisk-policy.ts';
@@ -59,6 +60,9 @@ export function createPageReader(read = readPublicResource): PageReader {
     let renderResource = initial;
     let html = decode(initial);
     const result = extractPage(html, initial.url);
+    const assessment = assessBody(result);
+    trace('material.assessment', { url: safeUrl(url), stage: 'static', ...assessment,
+      paragraphCount: result.paragraphs.length, signals: result.contentSignals });
     const requestedPath = new URL(url).pathname;
     const destination = new URL(initial.url);
     const destinationPath = destination.pathname;
@@ -185,8 +189,8 @@ export function createPageReader(read = readPublicResource): PageReader {
       }
       throw new ReadError('TEXT_UNAVAILABLE');
     }
-    let staticBody = !result.replacement && !result.hasUrlSelectedPanels && hasBody(result) ? result : undefined;
-    if (staticBody && !staticBody.hasDeferredText) return staticBody;
+    let staticBody = !result.replacement && !result.hasUrlSelectedPanels && assessment.hasProse ? result : undefined;
+    if (staticBody && assessment.state === 'readable') return staticBody;
     try {
       const publishedRule = await readTencentRule(initial, signal, read) ?? await readNetdiskPolicy(initial, signal, read);
       if (publishedRule) return publishedRule;
@@ -257,13 +261,19 @@ export function createPageReader(read = readPublicResource): PageReader {
       } catch { signal.throwIfAborted(); }
     }
     if (!claimRender()) {
+      trace('material.render_skipped', { url: safeUrl(url), reason: 'RENDER_BUDGET', hasStaticProse: !!staticBody });
       if (staticBody && !(browserAvailable && browserSource && staticBody.hasDeferredText)) return staticBody;
       throw new ReadError('TEXT_UNAVAILABLE', browserSource, browserTarget);
     }
     try {
       // Chromium and the static extractor must interpret the initial bytes identically.
-      return await renderPage({ ...renderResource, body: Buffer.from(html), contentType: 'text/html; charset=utf-8' }, signal, read);
+      trace('material.render_start', { url: safeUrl(renderResource.url) });
+      const rendered = await renderPage({ ...renderResource, body: Buffer.from(html), contentType: 'text/html; charset=utf-8' }, signal, read);
+      trace('material.render_end', { url: safeUrl(rendered.url), paragraphCount: rendered.paragraphs.length });
+      return rendered;
     } catch (error) {
+      trace('material.render_error', { url: safeUrl(url), code: error instanceof ReadError ? error.code : signal.aborted ? 'CANCELLED' : 'RENDER_FAILED',
+        ...(error instanceof ReadError && error.browserTarget ? { target: safeUrl(error.browserTarget) } : {}), hasStaticProse: !!staticBody });
       signal.throwIfAborted();
       if (browserAvailable && browserSource && error instanceof ReadError && error.browserSource === renderResource.url &&
           error.code === 'TEXT_UNAVAILABLE' && error.proposedSource) {

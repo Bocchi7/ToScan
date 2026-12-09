@@ -127,3 +127,30 @@ test('reads a standalone privacy white paper with a branded title', async ({ pag
   expect(doc?.text).toContain('Backup copies');
   expect(doc?.text).not.toContain('Other products');
 });
+
+for (const title of ['示例服务条款', '示例儿童个人信息保护规则及监护人须知']) test('reads an inline document: ' + title, async ({ page }) => {
+  const clause = '本协议仅授权平台在服务内展示作品，广告使用须另行取得作者同意。';
+  await page.setContent('<title>示例服务条款</title><p>扫码打开 APP 体验更佳</p><iframe style="width:500px;height:720px"></iframe>');
+  await page.locator('iframe').evaluate((frame, {clause, title}) => {
+    (frame as HTMLIFrameElement).srcdoc = '<main><h2>' + title + '</h2><p>更新日期：2026年1月1日</p>' +
+      Array.from({length: 4}, () => '<p>' + clause.repeat(3) + '</p>').join('') + '</main>';
+  }, {clause, title});
+  await expect(page.frameLocator('iframe').locator('main')).toBeVisible();
+  const result = await page.evaluate(visiblePolicy, 'null');
+  expect(result?.embedded).toBe(true);
+  expect(result?.text).toContain(clause);
+  expect(result?.text).not.toContain('扫码');
+  expect(result?.finalUrl).toBe(page.url());
+  // Neither hidden nor ambiguous embedded documents should be captured.
+  await page.locator('iframe').evaluate(frame => { (frame as HTMLElement).hidden = true; });
+  expect(await page.evaluate(visiblePolicy, 'null')).toBeUndefined();
+  await page.locator('iframe').evaluate(frame => { (frame as HTMLElement).hidden = false; frame.after(frame.cloneNode()); });
+  expect(await page.evaluate(visiblePolicy, 'null')).toBeUndefined();
+});
+
+test('does not treat a remote or sandbox-isolated iframe as an inline policy', async ({ page }) => {
+  await page.setContent('<title>服务条款</title><iframe sandbox="" style="width:500px;height:720px" srcdoc="<main>Private frame</main>"></iframe>');
+  expect(await page.evaluate(visiblePolicy, 'null')).toBeUndefined();
+  await page.locator('iframe').evaluate(frame => { frame.removeAttribute('srcdoc'); frame.setAttribute('src', 'about:blank'); });
+  expect(await page.evaluate(visiblePolicy, 'null')).toBeUndefined();
+});

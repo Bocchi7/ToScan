@@ -3,8 +3,8 @@ import { loadFixture, type FixtureName } from './fixtures/index.ts';
 
 const args = process.argv.slice(2);
 const cases = args.filter(arg => arg !== '--mock');
-if (cases.length > 1 || (cases[0] !== undefined && !['complete', 'missing', 'related'].includes(cases[0]))) {
-  console.error('用法：npm run analysis:fixture -- [--mock] [complete|missing|related]');
+if (cases.length > 1 || (cases[0] !== undefined && !['complete', 'missing', 'related', 'local-read'].includes(cases[0]))) {
+  console.error('用法：npm run analysis:fixture -- [--mock] [complete|missing|related|local-read]');
   process.exitCode = 1;
 } else {
   const fixture = loadFixture((cases[0] ?? 'complete') as FixtureName);
@@ -15,7 +15,7 @@ if (cases.length > 1 || (cases[0] !== undefined && !['complete', 'missing', 'rel
     const mock = args.includes('--mock');
     console.error(mock ? '模拟模型：仅验证程序流程，不代表真实模型分析质量。' : '真实模型：将发送固定模拟协议材料。');
     const model = mock ? fixture.mockModel : createModelFromEnv();
-    const draft = await createAnalyze(model)(fixture.input, {
+    const draft = await createAnalyze(model, fixture.analyzeOptions)(fixture.input, {
       signal: controller.signal,
       readRelated: async candidateIds => {
         controller.signal.throwIfAborted();

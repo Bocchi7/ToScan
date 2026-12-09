@@ -1,21 +1,24 @@
 import { FileSearch, Link2, RotateCw } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { parseWebUrl } from '../../src/link-import.ts';
+import { parseWebUrl, secureCaptureUrl } from '../../src/link-import.ts';
 import { App } from '../../web/src/App.tsx';
 import { createHttpApi } from '../../web/src/api.ts';
 import { collect } from './collect.ts';
 import { authorize } from './authorize.ts';
-import { requestDestination } from './browser-read.ts';
+import { resolveReadPermission } from './permission-client.ts';
+import type { BrowserReadResult } from '../../src/contracts.ts';
 import { highlightSelection, readPageSelection } from './highlight.ts';
 import '../../web/src/styles.css';
 import './panel.css';
 
 declare const __TOSCAN_WEB_ORIGIN__: string;
 const api = createHttpApi(__TOSCAN_WEB_ORIGIN__, {
-  authorize,
-  confirmDestination: requestDestination,
-  read: (url, target) => chrome.runtime.sendMessage({ type: 'panel-capture', url, target }),
+  authorize: async urls => urls.filter(url => !!secureCaptureUrl(url)),
+  confirmDestination: async (source, target) => (await resolveReadPermission(await chrome.runtime.sendMessage({
+    type: 'permission-proposal', url: source, target: target.href,
+  }))) === true,
+  read: async (url, target, related) => (await resolveReadPermission(await chrome.runtime.sendMessage({ type: 'panel-capture', url, target, related }))) as BrowserReadResult | null,
 });
 type Scan = { tabId: number; result: NonNullable<Awaited<ReturnType<typeof collect>>>; documents: string[] };
 
