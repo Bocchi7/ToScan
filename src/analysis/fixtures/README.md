@@ -18,3 +18,8 @@
 `index.ts` 将 `knownMaterialIds`、`seedMaterialIds` 解析为真正的 `AnalysisInput`。这两个字段仅属于样例格式，不是生产接口字段。`loadFixture()` 每次返回独立数据，测试修改不会影响下一次运行。
 
 测试中的 mock 是“按预设脚本返回工具调用或固定答案的模型函数”；JSON 文件本身是 fixture。`missing` 和 `related` 的模拟模型先请求 c1，再根据场景返回缺口或完整答案，`complete` 直接回答。自动测试检查数据与程序行为，不证明真实模型会生成正确判断。真实模型验收需对照 `expectations.json` 人工检查结论与引用。
+
+
+`authorization-exception/` 是新增的自定义长材料样例。`scenario.json` 保存问题、授权段落、远处的第九条例外和重复背景段落的生成参数，`mock-answer.json` 保存带准确引用的预期答案。`local-read.ts` 将重复背景展开成完整快照，使材料超过样例的 12000 字符输入预算，避免维护大段重复 JSON。
+
+运行 `npm run analysis:fixture -- --mock local-read` 时，模拟模型先搜索“第九条”，根据实际命中 ID 读取 exception，再给出答案。离线测试另外确认例外最初未展示、补读原文被保留、原始快照未变。该脚本只能验证流程；真实模型是否主动执行正确搜索需开发者自行评测，代理不自动运行收费测试。

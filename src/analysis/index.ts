@@ -3,7 +3,7 @@ import type { Analyze } from './contracts.ts';
 import { AnalysisError } from './errors.ts';
 import type { ModelClient, ModelMessage, ModelResult } from './model.ts';
 import { buildPrompt, buildRepairFeedback, collectMaterials, fitEvidence } from './prompt.ts';
-import { createToolExecutor, readRelatedTool } from './tools.ts';
+import { createToolExecutor, analysisTools } from './tools.ts';
 import { parseDraftAnswer } from './validation.ts';
 
 export interface AnalyzeOptions {
@@ -52,7 +52,7 @@ export function createAnalyze(model: ModelClient, options: AnalyzeOptions = {}):
       // Include protocol framing, tool schemas, reasoning, and all tool results.
       // This remains a character guard, not a model-specific token counter.
       const view = fitEvidence(messages, input.question, maxInputChars, messages =>
-        JSON.stringify({ messages, ...(allowTools ? { tools: [readRelatedTool] } : {}) }).length);
+        JSON.stringify({ messages, ...(allowTools ? { tools: analysisTools } : {}) }).length);
       let result: ModelResult;
       try {
         result = await withCancellation(tools.signal, () => model.generate({ messages: [...view], allowTools, signal: tools.signal }));

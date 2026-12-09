@@ -60,8 +60,7 @@ test('two successive reads register new candidates and preserve first document s
       assert.equal(outputs(request)[0].body.results[0].result.material.candidates[0].id, 'c2');
       return toolReply(call('two', ['c2']));
     }
-    assert.equal(request.allowTools, false);
-    assert.match(request.messages.at(-1)!.content!, /轮次已用尽/);
+    assert.equal(request.allowTools, true);
     assert.deepEqual(outputs(request)[1].body.results[0].result.material, d2);
     return answer(fixture.mockOutput);
   } })(fixture.input, { signal: signal(), readRelated: async ids => {
@@ -127,7 +126,12 @@ test('repeated candidate requests reuse success and failure results', async () =
     await createAnalyze({ generate: async request => {
       if (++rounds < 3) return toolReply(call(`call-${rounds}`));
       const results = outputs(request);
-      assert.deepEqual(results[0].body, results[1].body);
+      if (name === 'missing') assert.deepEqual(results[0].body, results[1].body);
+      else {
+        assert.equal(results[0].body.results[0].result.material.document.paragraphs.length, 0);
+        assert.match(results[0].body.excerptNotice, /去重/);
+        assert.ok(results[1].body.results[0].result.material.document.paragraphs.length);
+      }
       return answer(fixture.mockOutput);
     } })(fixture.input, { signal: signal(), readRelated: async ids => { reads++; return fixture.readRelated(ids); } });
     assert.equal(reads, 1);
@@ -197,21 +201,21 @@ test('exhaustion is returned to the model and prevents subsequent new reads', as
   assert.ok(draft.gaps.some(gap => gap.code === 'MISSING_CLAUSE'));
 });
 
-test('default tool budget plus final answer plus one repair makes at most four model calls', async () => {
+test('default tool budget plus final answer plus one repair makes at most eight model calls', async () => {
   const fixture = loadFixture('related');
   for (const final of [fixture.mockOutput, 'still bad']) {
     const requests: ModelInput[] = [];
     const pending = createAnalyze({ generate: async request => {
       requests.push(request);
       const count = requests.length;
-      if (count <= 2) return toolReply(call(`call-${count}`));
-      return answer(count === 3 ? 'bad JSON' : final);
+      if (count <= 6) return toolReply(call(`call-${count}`));
+      return answer(count === 7 ? 'bad JSON' : final);
     } })(fixture.input, { signal: signal(), readRelated: fixture.readRelated });
     if (final === fixture.mockOutput) assert.deepEqual(await pending, JSON.parse(final));
     else await assert.rejects(pending, { code: 'INVALID_DRAFT' });
-    assert.deepEqual(requests.map(request => request.allowTools), [true, true, false, false]);
-    assert.equal(outputs(requests[3]).length, 2);
-    assert.match(requests[3].messages.at(-1)!.content!, /JSON 无法解析/);
+    assert.deepEqual(requests.map(request => request.allowTools), [true, true, true, true, true, true, false, false]);
+    assert.equal(outputs(requests[7]).length, 6);
+    assert.match(requests[7].messages.at(-1)!.content!, /JSON 无法解析/);
   }
 });
 
@@ -275,23 +279,16 @@ test('cancellation stops waiting on a tool even if it ignores the signal', async
   assert.equal(calls, 1);
 });
 
-test('oversized tool results and replayed reasoning stop before another model request', async () => {
+test('oversized replayed reasoning stops before another model request', async () => {
   const fixture = loadFixture('related');
-  for (const mode of ['tool', 'reasoning'] as const) {
-    let calls = 0;
-    await assert.rejects(createAnalyze({ generate: async () => {
-      calls++;
-      const result = toolReply(call('one'));
-      if (mode === 'reasoning') result.message.reasoning_content = 'x'.repeat(70_000);
-      return result;
-    } })(fixture.input, { signal: signal(), readRelated: async ids => {
-      const results = await fixture.readRelated(ids);
-      const first = results[0];
-      if (mode === 'tool' && 'result' in first && first.result.ok) first.result.material.document.paragraphs[0].text = 'x'.repeat(70_000);
-      return results;
-    } }), { code: 'INPUT_TOO_LONG' });
-    assert.equal(calls, 1);
-  }
+  let calls = 0;
+  await assert.rejects(createAnalyze({ generate: async () => {
+    calls++;
+    const result = toolReply(call('one'));
+    result.message.reasoning_content = 'x'.repeat(70_000);
+    return result;
+  } })(fixture.input, { signal: signal(), readRelated: fixture.readRelated }), { code: 'INPUT_TOO_LONG' });
+  assert.equal(calls, 1);
 });
 
 test('oversized tool arguments fail before executing a tool', async () => {
@@ -312,7 +309,7 @@ test('SDK tool loop replays reasoning and call IDs and disables tools after budg
     } }] });
     return Response.json({ choices: [{ finish_reason: 'stop', message: { content: fixture.mockOutput } }] });
   });
-  await createAnalyze(model)(fixture.input, { signal: signal(), readRelated: fixture.readRelated });
+  await createAnalyze(model, { maxToolRounds: 2 })(fixture.input, { signal: signal(), readRelated: fixture.readRelated });
   assert.equal(bodies.length, 3);
   assert.ok(bodies[0].tools);
   assert.equal(bodies[0].tool_choice, 'auto');

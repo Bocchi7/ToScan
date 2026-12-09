@@ -2,7 +2,7 @@ import OpenAI from 'openai';
 import type { ChatCompletionCreateParamsNonStreaming } from 'openai/resources/chat/completions';
 import defaults from '../../config/default.json' with { type: 'json' };
 import { AnalysisError } from './errors.ts';
-import { readRelatedTool } from './tools.ts';
+import { analysisTools } from './tools.ts';
 
 export interface ModelToolCall {
   id: string;
@@ -113,7 +113,7 @@ export function createChatModel(options: ChatModelOptions, fetcher: typeof fetch
         messages: input.messages,
         response_format: { type: 'json_object' },
         stream: false,
-        ...(input.allowTools ? { tools: [readRelatedTool], tool_choice: 'auto' as const } : {}),
+        ...(input.allowTools ? { tools: analysisTools, tool_choice: 'auto' as const } : {}),
         ...(maxCompletionTokens !== undefined ? { max_tokens: maxCompletionTokens } : {}),
         thinking: { type: thinking },
         ...(thinking === 'enabled' ? { reasoning_effort: reasoningEffort } : {}),
