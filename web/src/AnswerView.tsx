@@ -8,9 +8,16 @@ const sections: Array<[Section, string]> = [
   ['impact', '对你的影响'], ['choices', '可选行动'],
 ];
 
+const readLabels = { backend: '后端已读取', browser: '扩展已补读', failed: '未取得正文',
+  notAuthorized: '后端未读到 · 未授权扩展补读', captureFailed: '扩展补读未取得可用正文' };
+
 const gapText = {
   BLOCKED_URL: '这个地址无法读取',
   LOGIN_REQUIRED: '读取该协议需要登录',
+  ACCESS_DENIED: '网站拒绝读取此链接',
+  DOCUMENT_NOT_FOUND: '网站已返回 404 或 410，原链接没有可读取的页面',
+  POLICY_REDIRECTED: '协议链接跳转到了网站首页，未能确认对应条款',
+  POLICY_INDEX: '这是协议目录。请打开它，选择适用的地区和语言，再提交具体协议链接。',
   FETCH_FAILED: '未能读取该协议',
   TEXT_UNAVAILABLE: '未找到可用的协议正文',
   MISSING_CLAUSE: '缺少相关条款',
@@ -55,7 +62,10 @@ export function AnswerView({ turn, index, onCitation, onSource }: {
       <h2>{input.question}</h2>
       {input.rows.length > 0 && <details className="submitted">
         <summary>本轮提交的链接 · {input.rows.length}</summary>
-        <ul>{input.rows.map((url) => <li key={url}><ExternalSource url={url} /></li>)}</ul>
+        <ul>{input.rows.map(url => {
+          const result = answer.documentReads?.find(item => item.url === parseWebUrl(url)?.href);
+          return <li key={url}>{result && <span>{readLabels[result.status]} · </span>}<ExternalSource url={url} /></li>;
+        })}</ul>
       </details>}
     </header>
     <div className="answer">

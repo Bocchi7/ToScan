@@ -24,6 +24,8 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
     const storageKey = key(sender.tab.id);
     const allowed = (await chrome.storage.session.get(storageKey))[storageKey];
     if (!Array.isArray(allowed)) return;
+    if (m?.type === 'capture-linked' && allowed.includes(m.parent) && typeof m.url === 'string' &&
+        new URL(m.url).origin === new URL(m.parent).origin) return captureSelected(m.url, m.url);
     if (m?.type === 'available') return allowed;
     if (m?.type === 'capture' && typeof m.url === 'string' && allowed.includes(m.url)) return captureSelected(m.url, m.target);
   }

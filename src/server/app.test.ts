@@ -29,6 +29,7 @@ const answer: AnswerResponse = {
 test('the analysis routes delegate to an injected service', async (context) => {
   const followUpRequest = { question: 'Does this cover advertising?', consentToModel: true };
   const service: AnalysisService = {
+    confirmsAttachment: () => false,
     async create(body, session) {
       assert.deepEqual(body, createRequest);
       assert.equal(session, undefined);

@@ -75,6 +75,30 @@ test('two successive reads register new candidates and preserve first document s
   assert.deepEqual(draft, JSON.parse(fixture.mockOutput));
 });
 
+test('a long related list fits alongside the seed and retains citable original paragraphs', async () => {
+  const fixture = loadFixture('related');
+  const [entry] = await fixture.readRelated(['c1']);
+  assert.ok('result' in entry && entry.result.ok);
+  const original = entry.result.material.document.paragraphs;
+  const quote = original[0];
+  for (let i = 0; i < 900; i++) {
+    original.push({ id: 'other-' + i, section: null, text: '无关说明'.repeat(30) });
+  }
+  let rounds = 0;
+  await createAnalyze({ generate: async request => {
+    if (++rounds === 1) return toolReply(call('one'));
+    const result = outputs(request)[0].body;
+    assert.ok(result.excerptNotice);
+    const paragraphs = result.results[0].result.material.document.paragraphs;
+    assert.deepEqual(paragraphs[0], quote);
+    assert.ok(paragraphs.length < original.length);
+    assert.ok(JSON.stringify(request.messages).length < 60000);
+    return answer(fixture.mockOutput);
+  } })(fixture.input, { signal: signal(), readRelated: async () => [entry] });
+  assert.equal(rounds, 2);
+  assert.equal(original.length, 901);
+});
+
 test('parallel requests batch once, deduplicate IDs and pair every tool result', async () => {
   const fixture = loadFixture('related');
   const root = fixture.input.seedResults[0];
