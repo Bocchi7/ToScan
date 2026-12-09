@@ -115,7 +115,7 @@ test('resolves visible dialog links together without opening a tab or clicking u
   await page.evaluate(() => {
     const holder = document.createElement('div');
     document.body.append(holder);
-    holder.innerHTML = '<dialog><p>继续即同意 <span style="cursor:pointer">用户协议 <i style="cursor:auto">和</i></span> <span style="cursor:pointer">隐私政策</span></p><button>Cookie policy</button><button>播放视频</button><a href="/home">首页</a></dialog>';
+    holder.innerHTML = '<dialog id="scan-test-dialog"><p>继续即同意 <span style="cursor:pointer">用户协议 <i style="cursor:auto">和</i></span> <span style="cursor:pointer">隐私政策</span></p><button>Cookie policy</button><button>播放视频</button><a href="/home">首页</a></dialog>';
     for (const [index, element] of [...holder.querySelectorAll('span')].entries()) {
       element.addEventListener('click', () => {
         document.body.setAttribute('data-clicked', String(index));
@@ -125,7 +125,7 @@ test('resolves visible dialog links together without opening a tab or clicking u
     holder.querySelector('button')?.addEventListener('click', () => document.body.setAttribute('data-button-clicked', 'yes'));
   });
   expect((await page.evaluate(scanPageLinks))?.controls).toEqual([]);
-  await page.evaluate(() => document.querySelector('dialog')?.showModal());
+  await page.evaluate(() => document.querySelector<HTMLDialogElement>('#scan-test-dialog')?.showModal());
   expect((await page.evaluate(scanPageLinks))?.controls).toEqual([
     { label: '用户协议', canResolve: true }, { label: '隐私政策', canResolve: true }, { label: 'Cookie policy' },
   ]);
@@ -146,7 +146,7 @@ test('resolves visible dialog links together without opening a tab or clicking u
   expect(page.context().pages()).toHaveLength(pages);
   await expect(page.locator('body')).toHaveAttribute('data-clicked', '1');
   await expect(page.locator('body')).not.toHaveAttribute('data-button-clicked', 'yes');
-  await page.evaluate(() => document.querySelector('dialog')?.close());
+  await page.evaluate(() => document.querySelector<HTMLDialogElement>('#scan-test-dialog')?.close());
   expect((await page.evaluate(scanPageLinks))?.controls).toEqual([]);
 });
 

@@ -1,3 +1,4 @@
+import { loadLocalReadFixture } from './local-read.ts';
 import type { AnalysisInput, Material, RelatedResult } from '../contracts.ts';
 import materials from './illustration-license/materials.json' with { type: 'json' };
 import completeInput from './illustration-license/input.json' with { type: 'json' };
@@ -9,10 +10,11 @@ import completeAnswer from './illustration-license/mock-answer.json' with { type
 import missingAnswer from './illustration-license/mock-answer-missing.json' with { type: 'json' };
 import expectations from './illustration-license/expectations.json' with { type: 'json' };
 
-export type FixtureName = 'complete' | 'missing' | 'related';
+export type FixtureName = 'complete' | 'missing' | 'related' | 'local-read';
 
 /** IDs in fixture input files reference materials.json, not production HTTP fields. */
 export function loadFixture(name: FixtureName) {
+  if (name === 'local-read') return loadLocalReadFixture();
   const source = name === 'complete' ? completeInput : name === 'related' ? relatedInput : missingInput;
   const byId = new Map<string, Material>(materials.map(material => [material.document.id, material]));
   const getMaterial = (id: string): Material => {
@@ -48,7 +50,7 @@ export function loadFixture(name: FixtureName) {
       : { ok: false, url: result.url, code: result.code } };
   });
   return {
-    input, mockModel, readRelated,
+    input, mockModel, readRelated, analyzeOptions: {},
     mockOutput,
     expectations: structuredClone(expectations[name]),
   };

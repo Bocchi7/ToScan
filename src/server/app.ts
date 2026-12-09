@@ -21,7 +21,7 @@ function sendResult<T>(reply: FastifyReply, result: ServiceResult<T>, status: nu
   if (result.ok) return reply.code(status).send(result.value);
   return reply.code(errorStatus[result.code]).send({ error: { code: result.code, ...(result.urls && { urls: result.urls }),
     ...(result.targets && { targets: result.targets }), ...(result.proposals && { proposals: result.proposals }),
-    ...(result.resumeToken && { resumeToken: result.resumeToken }) } });
+    ...(result.resumeToken && { resumeToken: result.resumeToken }), ...(result.relatedUrls && { relatedUrls: result.relatedUrls }) } });
 }
 
 interface AppOptions {

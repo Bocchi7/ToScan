@@ -3,7 +3,50 @@ import test from 'node:test';
 import { createPageReader } from './page-reader.ts';
 import { extractPage } from './extract.ts';
 import { needsPolicyDns, ReadError } from './public-web.ts';
-import { hasBody } from './render-page.ts';
+import { assessBody, hasBody } from './render-page.ts';
+
+test('a brand-only script shell cannot fall back to its placeholder when rendering is unavailable', async () => {
+  const url = 'https://example.org/terms';
+  const html = '<title>示例音乐</title><style>.placeholder{display:none}</style>' +
+    '<div id="content-host"></div><p class="placeholder">示例音乐</p><script src="/app.js"></script>';
+  const page = extractPage(html, url);
+  assert.equal(page.contentSignals?.titleOnly, true);
+  assert.equal(page.contentSignals?.visibilityUncertain, true);
+  assert.deepEqual(assessBody(page), { state: 'needs-render', reason: 'TITLE_PLACEHOLDER', hasProse: false });
+  const read = createPageReader(async () => ({ url, contentType: 'text/html', body: Buffer.from(html) }));
+  for (const browserAvailable of [false, true]) {
+    await assert.rejects(read(url, new AbortController().signal, () => false, browserAvailable),
+      { code: 'TEXT_UNAVAILABLE', ...(browserAvailable ? { browserSource: url } : {}) });
+  }
+});
+
+test('short published clauses stay readable despite scripts, CSS classes and unrelated empty containers', async () => {
+  const url = 'https://example.org/terms';
+  const text = '用户可随时撤回授权。';
+  const html = '<title>服务协议</title><main class="document"><p>' + text + '</p><div id="ad"></div></main>' +
+    '<script src="/analytics.js"></script>';
+  assert.equal(assessBody(extractPage(html, url)).state, 'readable');
+  const read = createPageReader(async () => ({ url, contentType: 'text/html', body: Buffer.from(html) }));
+  const result = await read(url, new AbortController().signal, () => { throw Error('Unexpected render'); });
+  assert.deepEqual(result.paragraphs.map(p => p.text), [text]);
+});
+
+test('an empty content landmark and executable script ask for rendering without treating JSON data as code', () => {
+  const url = 'https://example.org/terms';
+  const shell = '<title>服务协议</title><main></main>';
+  const page = extractPage(shell + '<script type="module" src="/app.js"></script>', url);
+  assert.deepEqual(assessBody(page), { state: 'needs-render', reason: 'EMPTY_CONTENT_ROOT', hasProse: false });
+  assert.equal(extractPage(shell + '<script type="application/json">{"version":1}</script>', url)
+    .contentSignals?.hasExecutableScripts, false);
+});
+
+test('rendering must produce prose and does not impose a minimum clause length', () => {
+  const url = 'https://example.org/terms';
+  const title = '<title>示例音乐</title>';
+  assert.deepEqual(assessBody(extractPage(title + '<p>示例音乐</p>', url, true), true),
+    { state: 'unavailable', reason: 'TITLE_PLACEHOLDER', hasProse: false });
+  assert.equal(assessBody(extractPage(title + '<main>用户可撤回授权。</main>', url, true), true).state, 'readable');
+});
 
 test('a loading screen and a regional policy index do not become policy paragraphs', async () => {
   const url = 'https://example.org/privacy';

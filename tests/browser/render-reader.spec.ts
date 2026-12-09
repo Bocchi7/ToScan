@@ -6,6 +6,48 @@ import type { WebResource } from '../../src/server/public-web.ts';
 const url = 'https://policy.example/terms';
 const html = '<title>Terms</title><main>Loading…</main><script src="/app.js"></script>';
 
+const brandShell = '<title>示例音乐</title><style>.placeholder{display:none}</style>' +
+  '<div id="content-host"></div><p class="placeholder">示例音乐</p><script src="/app.js"></script>';
+
+test('renders a brand-only shell and accepts a short clause while excluding CSS-hidden text', async () => {
+  const sentence = '用户可随时撤回授权。';
+  const requests: string[] = [];
+  const read = createPageReader(async address => {
+    requests.push(address);
+    return { url: address, contentType: address === url ? 'text/html' : 'application/javascript',
+      body: Buffer.from(address === url ? brandShell :
+        'setTimeout(() => document.querySelector("#content-host").textContent = ' + JSON.stringify(sentence) + ', 300)') };
+  });
+  const result = await read(url, new AbortController().signal);
+  expect(result.paragraphs.map(p => p.text)).toEqual([sentence]);
+  expect(requests).toEqual([url, 'https://policy.example/app.js']);
+});
+
+test('a brand-only shell uses the existing authorized redirect handoff', async () => {
+  const destination = 'https://8.8.8.8/policy';
+  const requests: string[] = [];
+  const read = createPageReader(async address => {
+    requests.push(address);
+    return { url: address, contentType: address === url ? 'text/html' : 'application/javascript',
+      body: Buffer.from(address === url ? brandShell : 'location.assign(' + JSON.stringify(destination) + ')') };
+  });
+  await expect(read(url, new AbortController().signal, undefined, true)).rejects.toMatchObject({
+    code: 'TEXT_UNAVAILABLE', browserSource: url, browserTarget: destination,
+  });
+  expect(requests).toEqual([url, 'https://policy.example/app.js']);
+});
+
+test('does not return the static title after rendering finishes without any agreement prose', async () => {
+  const shell = '<title>示例音乐</title><p>示例音乐</p><script src="/app.js"></script>';
+  const read = createPageReader(async address => ({ url: address,
+    contentType: address === url ? 'text/html' : 'application/javascript',
+    body: Buffer.from(address === url ? shell : '/* The application failed to load its document. */'),
+  }));
+  await expect(read(url, new AbortController().signal, undefined, true)).rejects.toMatchObject({
+    code: 'TEXT_UNAVAILABLE', browserSource: url,
+  });
+});
+
 test('follows two same-origin public document moves and renders the final agreement', async () => {
   const clause = 'This privacy agreement explains how to request erasure of the personal data we store and how to obtain a copy of it.';
   const paths = ['/terms', '/edition', '/policy'];
@@ -200,4 +242,16 @@ test('does not return the default tab for a URL that switches documents', async 
   const html = '<main>Default terms of service.</main><script>if(document.URL.includes("view=privacy")){$(".terms").hide();$(".privacy").show()}</script>';
   const read = createPageReader(async () => ({ url: address, contentType: 'text/html', body: Buffer.from(html) }));
   await expect(read(address, new AbortController().signal, () => false)).rejects.toMatchObject({ code: 'TEXT_UNAVAILABLE' });
+});
+
+test('an initially empty policy app waits past short intermediate text for published prose', async () => {
+  const paragraph = 'This agreement explains your right to withdraw consent and to request deletion of your personal information.';
+  const shell = '<title>Privacy policy</title><div id="app"></div><script src="/app.js"></script>';
+  const read = createPageReader(async address => ({url:address,
+    contentType: address === url ? 'text/html' : 'application/javascript',
+    body: Buffer.from(address === url ? shell :
+      'const app=document.querySelector("#app");app.innerHTML="<p>Preparing the latest edition.</p>";' +
+      'setTimeout(()=>app.innerHTML=' + JSON.stringify('<p>' + paragraph + '</p>') + ',1200);'),
+  }));
+  expect((await read(url, new AbortController().signal)).paragraphs.map(p => p.text)).toEqual([paragraph]);
 });

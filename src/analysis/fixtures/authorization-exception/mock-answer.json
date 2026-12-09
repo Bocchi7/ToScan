@@ -1,0 +1,11 @@
+{
+  "findings": [{
+    "section": "platformRights",
+    "text": "简答：平台的广告推广许可受第九条限制，付费用途须另行取得创作者同意。",
+    "citations": [
+      { "documentId": "d1", "paragraphId": "opening", "quote": "平台可将上传的插画用于广告推广，但须遵守第九条的限制。" },
+      { "documentId": "d1", "paragraphId": "exception", "quote": "付费用途须另行取得创作者同意。" }
+    ]
+  }],
+  "gaps": []
+}

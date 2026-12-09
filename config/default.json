@@ -8,7 +8,7 @@
     "maxInputChars": 60000,
     "maxOutputChars": 30000,
     "modelTimeoutMs": 60000,
-    "maxToolRounds": 2
+    "maxToolRounds": 6
   },
   "limits": {
     "maxInitialUrls": 3,

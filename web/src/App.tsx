@@ -3,10 +3,12 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { Citation, Source } from '../../src/contracts.ts';
 import { parseWebUrl, reviewLinks } from '../../src/link-import.ts';
-import { errorCode, requestMessage, workspaceReadUrls } from './api.ts';
+import { errorCode, requestMessage } from './api.ts';
 import type { AnalysisApi } from './api.ts';
 import { AnswerView } from './AnswerView.tsx';
 import { EvidencePane } from './EvidencePane.tsx';
+import { ReadPermissionPrompts } from './ReadPermissionPrompts.tsx';
+import { defaultFeedbackUrl } from './feedback.ts';
 import { emptyDraft, emptyWorkspace, loadWorkspace, saveWorkspace, selectCitation } from './workspace.ts';
 import type { EvidenceSelection } from './workspace.ts';
 
@@ -32,19 +34,17 @@ export function App({ api, mockControls, feedbackUrl, storageKey, linkPicker }: 
   const sources = workspace.turns[evidenceTurn]?.answer.sources ?? [];
   const { urls, invalid } = reviewLinks(draft.rows);
   const linkRequired = (!analysisId || expired) && !urls.length && !invalid.length;
-  const feedback = feedbackUrl ? parseWebUrl(feedbackUrl) : undefined;
+  const feedback = parseWebUrl(feedbackUrl?.trim() || import.meta.env.VITE_TOSCAN_FEEDBACK_URL?.trim() || defaultFeedbackUrl);
 
   useEffect(() => {
     if (initial.imported) history.replaceState(history.state, '', location.pathname + location.search);
     if (!initial.imported?.urls.length || initial.imported.error) return;
-    const imported = initial.imported.urls;
     function showReadAccess() {
-      const allowed = workspaceReadUrls();
-      const missing = imported.filter(url => !allowed.includes(new URL(url).href)).length;
-      setImportNotice(missing ? `有 ${missing} 条导入链接仅能由后端读取。若需扩展补读，请返回扩展，授权对应网站后重新导入。` : '');
+      const connected = document.documentElement.dataset.toscanBrowserReader === 'available';
+      setImportNotice(connected ? '' : '尚未连接 ToScan 扩展，当前将使用后端读取。若需浏览器补读，请启用扩展后刷新页面。');
     }
     const observer = new MutationObserver(showReadAccess);
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-toscan-browser-read'] });
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-toscan-browser-reader'] });
     showReadAccess();
     return () => observer.disconnect();
   }, [initial]);
@@ -215,6 +215,7 @@ export function App({ api, mockControls, feedbackUrl, storageKey, linkPicker }: 
     </div>
     {pending === 'submit' && <p className="sr-only" role="status">正在分析，请稍候。</p>}
     {error && <p className="error-banner" role="alert"><CircleAlert size={17} aria-hidden="true" />{error}</p>}
+    <ReadPermissionPrompts />
   </form>;
 
   return <>
@@ -223,7 +224,7 @@ export function App({ api, mockControls, feedbackUrl, storageKey, linkPicker }: 
         <div className="brand"><span className="brand-icon"><FileSearch size={21} aria-hidden="true" /></span><span>ToScan</span></div>
         <div className="topbar-actions">
           {mockControls}
-          {feedback && <a className="top-link" href={feedback.href} target="_blank" rel="noopener noreferrer">反馈<ArrowUpRight size={15} aria-hidden="true" /></a>}
+          {feedback && <a className="top-link" href={feedback.href} target="_blank" rel="noopener noreferrer" title="在新标签页打开问题反馈">问题反馈<ArrowUpRight size={15} aria-hidden="true" /></a>}
           {analysisId && <button className="top-link clear-button" type="button" onClick={clear} disabled={pending !== null} title="清除对话">
             <Trash2 size={16} aria-hidden="true" /><span>{pending === 'clear' ? '清除中…' : '清除对话'}</span>
           </button>}
