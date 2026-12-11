@@ -265,7 +265,7 @@ export const modelSettingsApi = {
 };
 
 const messages: Record<string, string> = {
-  INVALID_INPUT: '提交内容有误或超出服务限制，请调整链接或问题后重试。',
+  INVALID_INPUT: '提交内容有误或超出服务限制，请检查协议数量、链接或问题后重试。',
   NOT_FOUND: '此对话已无法访问，可用当前草稿重新分析。',
   ANALYSIS_BUSY: '此对话仍在处理，请稍后重试。',
   ANALYSIS_FAILED: '服务暂时无法完成分析，请重试。',

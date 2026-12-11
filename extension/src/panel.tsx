@@ -11,6 +11,7 @@ import type { BrowserReadResult } from '../../src/contracts.ts';
 import { highlightSelection, readPageSelection } from './highlight.ts';
 import '../../web/src/styles.css';
 import './panel.css';
+import config from '../../config/default.json' with { type: 'json' };
 
 declare const __TOSCAN_WEB_ORIGIN__: string;
 const api = createHttpApi(__TOSCAN_WEB_ORIGIN__, {
@@ -87,6 +88,11 @@ function Picker({ scan, selected, change, rescan }: {
     void highlightSelection(scan.tabId, scan.result.documentId, selected.filter(Boolean), scan.result.targets, scan.documents);
   }, [scan, selected]);
   function select(url: string, checked: boolean) {
+    if (checked && selected.filter(Boolean).length >= config.limits.maxInitialUrls) {
+      setScanNotice('首次分析最多选择 ' + config.limits.maxInitialUrls + ' 个协议，请取消一个后再选择。');
+      return;
+    }
+    setScanNotice('');
     change(checked ? [...selected.filter(Boolean), url] : selected.filter(item => item !== url));
   }
   async function scanFrames(origin: string, tabId: number) {
