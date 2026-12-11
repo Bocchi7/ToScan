@@ -7,4 +7,5 @@
 /.env.local
 /.toscan-settings.json
 /.toscan-settings.json.*.tmp
+/.toscan-install.json
 *.tsbuildinfo

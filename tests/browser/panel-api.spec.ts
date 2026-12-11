@@ -19,7 +19,7 @@ test('inline permissions merge a site request and expire without requesting brow
   await expect(page.getByRole('button', { name: '申请读取权限' })).toHaveCount(1);
   await page.clock.fastForward(1100);
   expect(await page.evaluate(() => (window as any).permissionResult)).toEqual([false, false]);
-  await expect(page.getByText('授权等待已超时，本次未读取该材料。')).toBeVisible();
+  await expect(page.getByText('浏览器补读等待已结束，本次跳过该材料。此提示不代表整轮分析失败。')).toBeVisible();
 });
 
 test('a separately confirmed source retains its own URL and permission', async ({page}) => {
