@@ -13,10 +13,10 @@ import { defaultFeedbackUrl } from './feedback.ts';
 import { emptyDraft, emptyWorkspace, loadWorkspace, saveWorkspace, selectCitation } from './workspace.ts';
 import type { EvidenceSelection } from './workspace.ts';
 
-export function App({ api, mockControls, feedbackUrl, storageKey, linkPicker, openSettings, settingsUrl }: {
+export function App({ api, mockControls, feedbackUrl, storageKey, linkPicker, openSettings }: {
   api: AnalysisApi; mockControls?: React.ReactNode; feedbackUrl?: string; storageKey?: string;
   linkPicker?: (rows: string[], change: (rows: string[]) => void) => React.ReactNode;
-  openSettings?: boolean; settingsUrl?: string;
+  openSettings?: boolean;
 }) {
   const [initial] = useState(() => loadWorkspace(storageKey));
   const [workspace, setWorkspace] = useState(initial.workspace);
@@ -242,9 +242,6 @@ export function App({ api, mockControls, feedbackUrl, storageKey, linkPicker, op
             onClick={() => setSettingsOpen(true)} title="修改模型设置" aria-haspopup="dialog">
             <Settings size={16} aria-hidden="true" /><span>设置</span>
           </button>}
-          {settingsUrl && <a className="top-link settings-link" href={settingsUrl} target="_blank" rel="noopener noreferrer">
-            <Settings size={16} aria-hidden="true" /><span>设置</span>
-          </a>}
           {analysisId && <button className="top-link clear-button" type="button" onClick={clear} disabled={pending !== null} title="清除对话">
             <Trash2 size={16} aria-hidden="true" /><span>{pending === 'clear' ? '清除中…' : '清除对话'}</span>
           </button>}

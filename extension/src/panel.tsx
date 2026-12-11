@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { parseWebUrl, secureCaptureUrl } from '../../src/link-import.ts';
 import { App } from '../../web/src/App.tsx';
-import { createHttpApi } from '../../web/src/api.ts';
+import { createHttpApi, createModelSettingsApi } from '../../web/src/api.ts';
 import { collect } from './collect.ts';
 import { authorize } from './authorize.ts';
 import { resolveReadPermission } from './permission-client.ts';
@@ -21,9 +21,7 @@ const api = createHttpApi(__TOSCAN_WEB_ORIGIN__, {
   }))) === true,
   read: async (url, target, related) => (await resolveReadPermission(await chrome.runtime.sendMessage({ type: 'panel-capture', url, target, related }))) as BrowserReadResult | null,
 });
-const workspaceUrl = new URL(__TOSCAN_WEB_ORIGIN__);
-const settingsUrl = ['localhost', '127.0.0.1', '[::1]'].includes(workspaceUrl.hostname)
-  ? new URL('/?settings=1', workspaceUrl).href : undefined;
+const settingsApi = createModelSettingsApi(__TOSCAN_WEB_ORIGIN__);
 type Scan = { tabId: number; result: NonNullable<Awaited<ReturnType<typeof collect>>>; documents: string[] };
 
 function SidePanel() {
@@ -75,7 +73,7 @@ function SidePanel() {
   }, [rescan]);
   if (!scan) return <main className="panel-notice"><p role="status">{notice}</p><button onClick={rescan}>重新扫描</button></main>;
   const key = 'toscan.panel.' + scan.tabId + '.' + scan.result.documentId;
-  return <App key={key} api={api} settingsUrl={settingsUrl} storageKey={key} linkPicker={(rows, change) =>
+  return <App key={key} api={{ ...api, ...settingsApi }} storageKey={key} linkPicker={(rows, change) =>
     <Picker scan={scan} selected={rows} change={change} rescan={rescan} />} />;
 }
 

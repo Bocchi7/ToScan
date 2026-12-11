@@ -11,7 +11,7 @@
     "maxToolRounds": 6
   },
   "limits": {
-    "maxInitialUrls": 3,
+    "maxInitialUrls": 10,
     "maxAdditionalUrls": 3,
     "maxUrlLength": 2048,
     "maxQuestionLength": 2000,

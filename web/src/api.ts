@@ -246,14 +246,14 @@ export function createHttpApi(origin = '', reader?: DocumentReader): AnalysisApi
 
 export const httpApi = createHttpApi();
 
-export const modelSettingsApi = {
-  async getSettings(): Promise<ModelSettings> {
-    const response = await fetch('/api/settings', { headers: { 'X-ToScan-Settings': '1' }, cache: 'no-store', redirect: 'error' });
+export function createModelSettingsApi(origin = '') {
+  return { async getSettings(): Promise<ModelSettings> {
+    const response = await fetch(origin + '/api/settings', { headers: { 'X-ToScan-Settings': '1' }, cache: 'no-store', redirect: 'error' });
     if (!response.ok) throw new Error('无法读取设置，请通过本机工作台访问。');
     return response.json();
   },
   async updateSettings(input: UpdateModelSettings): Promise<ModelSettings> {
-    const response = await fetch('/api/settings', {
+    const response = await fetch(origin + '/api/settings', {
       method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-ToScan-Settings': '1' },
       body: JSON.stringify(input), redirect: 'error',
     });
@@ -262,7 +262,9 @@ export const modelSettingsApi = {
     if (response.status === 400 && result?.error?.code === 'INVALID_SETTINGS') throw new Error(result.error.message);
     throw new Error('无法保存设置，请检查本地服务。');
   },
-};
+  } };
+
+export const modelSettingsApi = createModelSettingsApi();
 
 const messages: Record<string, string> = {
   INVALID_INPUT: '提交内容有误或超出服务限制，请检查协议数量、链接或问题后重试。',

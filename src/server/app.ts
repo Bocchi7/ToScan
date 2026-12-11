@@ -32,7 +32,10 @@ function allowSettings(request: FastifyRequest) {
   const origin = request.headers.origin && URL.parse(request.headers.origin);
   return host && loopbackHosts.includes(host.hostname) &&
     request.headers['x-toscan-settings'] === '1' &&
-    (!request.headers.origin || (origin && origin.host === host.host && ['http:', 'https:'].includes(origin.protocol)));
+    (!request.headers.origin || (origin && (
+      origin.host === host.host && ['http:', 'https:'].includes(origin.protocol) ||
+      origin.protocol === 'chrome-extension:'
+    )));
 }
 
 interface AppOptions {
@@ -58,8 +61,14 @@ export function buildApp({ analysisService, settings, secureCookies = false }: A
   if (settings) {
     const onRequest = async (request: FastifyRequest, reply: FastifyReply) => {
       reply.header('Cache-Control', 'no-store');
+      if (request.headers.origin && request.headers.origin.startsWith('chrome-extension://')) {
+        reply.header('Access-Control-Allow-Origin', request.headers.origin);
+        reply.header('Access-Control-Allow-Headers', 'Content-Type, X-ToScan-Settings');
+        reply.header('Vary', 'Origin');
+      }
       if (!allowSettings(request)) return reply.code(403).send({ error: { code: 'SETTINGS_FORBIDDEN' } });
     };
+    app.options('/api/settings', { onRequest }, async (_request, reply) => reply.code(204).send());
     app.get('/api/settings', { onRequest }, async () => settings.get());
     app.put('/api/settings', { onRequest, bodyLimit: 16_384 }, async (request, reply) => {
       try {
