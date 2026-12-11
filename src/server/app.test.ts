@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { AnswerResponse, CreateAnalysisRequest, DocumentSnapshot } from '../contracts.ts';
+import type { ModelSettings } from '../contracts.ts';
+import type { RuntimeSettings } from './runtime-settings.ts';
 import type { AnalysisService } from './analysis-service.ts';
 import { buildApp } from './app.ts';
 
@@ -79,4 +81,38 @@ test('the analysis routes delegate to an injected service', async (context) => {
   const deletion = await app.inject({ method: 'DELETE', url: analysisUrl, cookies });
   assert.equal(deletion.statusCode, 204);
   assert.equal(deletion.body, '');
+});
+
+test('settings are readable without exposing the configured API key', async context => {
+  let settings: ModelSettings = {
+    apiFormat: 'openai-chat', baseUrl: 'https://api.deepseek.com', model: 'deepseek-flash',
+    apiKeyConfigured: true, thinking: 'enabled', reasoningEffort: 'high', modelTimeoutMs: 60000,
+    analysisTimeoutMs: 90000, maxLookupRounds: 2,
+  };
+  const runtime: RuntimeSettings = {
+    get: () => settings,
+    update: input => {
+      assert.deepEqual(input, { baseUrl: 'http://localhost:3001/v1', apiKey: 'new-secret' });
+      settings = { ...settings, baseUrl: 'http://localhost:3001/v1' };
+      return settings;
+    },
+    forTurn: () => ({ analyze: undefined, analysisTimeoutMs: 90000, maxLookupRounds: 2 }),
+  };
+  const analysisService: AnalysisService = {
+    confirmsAttachment: () => false,
+    async create() { return { ok: false, code: 'INVALID_INPUT' }; },
+    async followUp() { return { ok: false, code: 'NOT_FOUND' }; },
+    async getDocument() { return { ok: false, code: 'NOT_FOUND' }; },
+    async delete() { return { ok: false, code: 'NOT_FOUND' }; },
+  };
+  const app = buildApp({ analysisService, settings: runtime });
+  context.after(() => app.close());
+  const headers = { host: '127.0.0.1:43129', 'x-toscan-settings': '1' };
+  const read = await app.inject({ url: '/api/settings', headers });
+  assert.equal(read.statusCode, 200);
+  assert.deepEqual(read.json(), settings);
+  assert.equal(JSON.stringify(read.json()).includes('secret'), false);
+  const update = await app.inject({ method: 'PUT', url: '/api/settings', headers, payload: { baseUrl: 'http://localhost:3001/v1', apiKey: 'new-secret' } });
+  assert.equal(update.statusCode, 200);
+  assert.equal(update.json().baseUrl, 'http://localhost:3001/v1');
 });

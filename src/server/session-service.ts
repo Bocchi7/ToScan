@@ -69,7 +69,13 @@ function validate(body: unknown, first: boolean, limits: Limits) {
   return { question, urls: [...urls], browserReadUrls: wanted, browserDocuments, resumeToken, relatedRead };
 }
 
-export function createService(analyze: Analyze, read: PageReader, limits = config.limits): AnalysisService & { close(): void } {
+interface TurnSettings {
+  analyze?: Analyze;
+  analysisTimeoutMs: number;
+  maxLookupRounds: number;
+}
+
+export function createService(analyze: Analyze | { forTurn(): TurnSettings }, read: PageReader, limits = config.limits): AnalysisService & { close(): void } {
   const sessions = new Map<string, Session>();
   const active = new Set<AbortController>();
   const retries = new Map<string, {sid?: string; recordId?: string; revision: number; question: string;
@@ -107,15 +113,18 @@ export function createService(analyze: Analyze, read: PageReader, limits = confi
   async function run(record: Conversation, request: BrowserReadOptions & { question: string; urls: string[] }, sid?: string, recordId?: string) {
     return withTrace('request', async () => {
       if (record.pending) return fail('ANALYSIS_BUSY');
+      const turn = typeof analyze === 'function' ? { analyze, ...limits } : analyze.forTurn();
+      if (!turn.analyze) return fail('MODEL_NOT_CONFIGURED');
+      const turnLimits = { ...limits, analysisTimeoutMs: turn.analysisTimeoutMs, maxLookupRounds: turn.maxLookupRounds };
       trace('request.start', { analysisId: record.id, selectedCount: request.urls.length,
-        continuation: !!request.resumeToken, timeoutMs: limits.analysisTimeoutMs });
+        continuation: !!request.resumeToken, timeoutMs: turnLimits.analysisTimeoutMs });
       const controller = new AbortController();
       record.pending = controller;
       active.add(controller);
       const timeout = setTimeout(() => {
-        trace('request.timeout', { source: 'analysis_deadline', timeoutMs: limits.analysisTimeoutMs });
+        trace('request.timeout', { source: 'analysis_deadline', timeoutMs: turnLimits.analysisTimeoutMs });
         controller.abort(new DOMException('Analysis timeout', 'TimeoutError'));
-      }, limits.analysisTimeoutMs);
+      }, turnLimits.analysisTimeoutMs);
       const { signal } = controller;
       let onAbort: () => void = () => {};
       const aborted = new Promise<never>((_, reject) => {
@@ -137,7 +146,7 @@ export function createService(analyze: Analyze, read: PageReader, limits = confi
           trace('request.error', { code: 'INVALID_INPUT' });
           return fail('INVALID_INPUT');
         }
-        const result = await Promise.race([aborted, analyzeTurn(record, request.question, request.urls, signal, analyze, read, limits, request, resumed)]);
+        const result = await Promise.race([aborted, analyzeTurn(record, request.question, request.urls, signal, turn.analyze, read, turnLimits, request, resumed)]);
         signal.throwIfAborted();
         record.materials = result.materials;
         record.byUrl = result.byUrl;

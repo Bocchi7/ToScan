@@ -33,11 +33,33 @@ export interface FollowUpRequest extends BrowserReadOptions {
   consentToModel: true;
 }
 
+export const reasoningEfforts = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'] as const;
+
+export function supportsDeepSeekThinking(model: string) {
+  return model.startsWith('deepseek-');
+}
+
+export interface ModelSettings {
+  apiFormat: 'openai-chat';
+  baseUrl: string;
+  model: string;
+  apiKeyConfigured: boolean;
+  thinking: 'enabled' | 'disabled';
+  reasoningEffort: typeof reasoningEfforts[number];
+  modelTimeoutMs: number;
+  analysisTimeoutMs: number;
+  maxLookupRounds: number;
+}
+
+export interface UpdateModelSettings extends Partial<Omit<ModelSettings, 'apiKeyConfigured'>> {
+  apiKey?: string;
+}
+
 export interface ErrorResponse {
   error: {
     code:
       | 'BROWSER_READ_NEEDED' | 'INVALID_INPUT' | 'NOT_FOUND'
-      | 'ANALYSIS_BUSY' | 'ANALYSIS_FAILED' | 'ANALYSIS_TIMEOUT';
+      | 'ANALYSIS_BUSY' | 'ANALYSIS_FAILED' | 'ANALYSIS_TIMEOUT' | 'MODEL_NOT_CONFIGURED';
   };
 }
 

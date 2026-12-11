@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import type { AnswerResponse, DocumentSnapshot, Gap } from '../../src/contracts.ts';
+import type { AnswerResponse, DocumentSnapshot, Gap, ModelSettings } from '../../src/contracts.ts';
+import config from '../../config/default.json' with { type: 'json' };
 import { App } from './App.tsx';
 import { RequestError } from './api.ts';
 import type { AnalysisApi } from './api.ts';
@@ -68,6 +69,11 @@ function answer(id: string, scenario: Scenario, missingUrl?: string): AnswerResp
 const pause = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
 
 function createMockApi(scenario: () => Scenario): AnalysisApi {
+  let settings: ModelSettings = {
+    apiFormat: 'openai-chat', baseUrl: 'https://api.deepseek.com', model: 'deepseek-flash',
+    apiKeyConfigured: true, thinking: 'enabled', reasoningEffort: 'high', modelTimeoutMs: config.analysis.modelTimeoutMs,
+    analysisTimeoutMs: config.limits.analysisTimeoutMs, maxLookupRounds: config.limits.maxLookupRounds,
+  };
   async function respond(id: string, missingUrl?: string) {
     const current = scenario();
     await pause(410);
@@ -95,6 +101,11 @@ function createMockApi(scenario: () => Scenario): AnalysisApi {
       await pause(160);
       if (scenario() === 'clear') throw new RequestError('ANALYSIS_FAILED');
       if (scenario() === 'expired') throw new RequestError('NOT_FOUND');
+    },
+    getSettings: async () => settings,
+    updateSettings: async ({ apiKey, ...input }) => {
+      settings = { ...settings, ...input, apiKeyConfigured: settings.apiKeyConfigured || Boolean(apiKey?.trim()) };
+      return settings;
     },
   };
 }

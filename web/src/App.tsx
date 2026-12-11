@@ -1,4 +1,4 @@
-import { ArrowUpRight, BookOpen, CircleAlert, FileSearch, Link2, LoaderCircle, MessageSquare, Plus, Send, Trash2, X } from 'lucide-react';
+import { ArrowUpRight, BookOpen, CircleAlert, FileSearch, Link2, LoaderCircle, MessageSquare, Plus, Send, Settings, Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { Citation, Source } from '../../src/contracts.ts';
@@ -8,13 +8,15 @@ import type { AnalysisApi } from './api.ts';
 import { AnswerView } from './AnswerView.tsx';
 import { EvidencePane } from './EvidencePane.tsx';
 import { ReadPermissionPrompts } from './ReadPermissionPrompts.tsx';
+import { SettingsPanel } from './SettingsPanel.tsx';
 import { defaultFeedbackUrl } from './feedback.ts';
 import { emptyDraft, emptyWorkspace, loadWorkspace, saveWorkspace, selectCitation } from './workspace.ts';
 import type { EvidenceSelection } from './workspace.ts';
 
-export function App({ api, mockControls, feedbackUrl, storageKey, linkPicker }: {
+export function App({ api, mockControls, feedbackUrl, storageKey, linkPicker, openSettings, settingsUrl }: {
   api: AnalysisApi; mockControls?: React.ReactNode; feedbackUrl?: string; storageKey?: string;
   linkPicker?: (rows: string[], change: (rows: string[]) => void) => React.ReactNode;
+  openSettings?: boolean; settingsUrl?: string;
 }) {
   const [initial] = useState(() => loadWorkspace(storageKey));
   const [workspace, setWorkspace] = useState(initial.workspace);
@@ -24,6 +26,7 @@ export function App({ api, mockControls, feedbackUrl, storageKey, linkPicker }: 
   const [checked, setChecked] = useState(false);
   const [mobilePanel, setMobilePanel] = useState<'chat' | 'evidence'>('chat');
   const [importNotice, setImportNotice] = useState(initial.imported?.error ?? '');
+  const [settingsOpen, setSettingsOpen] = useState(openSettings ?? false);
   const mutation = useRef(false);
   const latestTurn = workspace.turns.at(-1);
   const analysisId = latestTurn?.answer.analysisId;
@@ -231,16 +234,25 @@ export function App({ api, mockControls, feedbackUrl, storageKey, linkPicker }: 
         <div className="brand"><span className="brand-icon"><FileSearch size={21} aria-hidden="true" /></span><span>ToScan</span></div>
         <div className="topbar-actions">
           {mockControls}
-          <a className="top-link" href="https://github.com/Bocchi7/ToScan" target="_blank" rel="noopener noreferrer" title="在新标签页打开项目主页">
-            项目主页<ArrowUpRight size={15} aria-hidden="true" />
+          <a className="top-link project-link" href="https://github.com/Bocchi7/ToScan" target="_blank" rel="noopener noreferrer" title="在新标签页打开项目主页">
+            <span>项目主页</span><ArrowUpRight size={15} aria-hidden="true" />
           </a>
-          {feedback && <a className="top-link" href={feedback.href} target="_blank" rel="noopener noreferrer" title="在新标签页打开问题反馈">问题反馈<ArrowUpRight size={15} aria-hidden="true" /></a>}
+          {feedback && <a className="top-link feedback-link" href={feedback.href} target="_blank" rel="noopener noreferrer" title="在新标签页打开问题反馈"><span>问题反馈</span><ArrowUpRight size={15} aria-hidden="true" /></a>}
+          {api.getSettings && api.updateSettings && <button className="top-link settings-link" type="button"
+            onClick={() => setSettingsOpen(true)} title="修改模型设置" aria-haspopup="dialog">
+            <Settings size={16} aria-hidden="true" /><span>设置</span>
+          </button>}
+          {settingsUrl && <a className="top-link settings-link" href={settingsUrl} target="_blank" rel="noopener noreferrer">
+            <Settings size={16} aria-hidden="true" /><span>设置</span>
+          </a>}
           {analysisId && <button className="top-link clear-button" type="button" onClick={clear} disabled={pending !== null} title="清除对话">
             <Trash2 size={16} aria-hidden="true" /><span>{pending === 'clear' ? '清除中…' : '清除对话'}</span>
           </button>}
         </div>
       </div>
     </header>
+    {settingsOpen && api.getSettings && api.updateSettings &&
+      <SettingsPanel api={{ getSettings: api.getSettings, updateSettings: api.updateSettings }} onClose={() => setSettingsOpen(false)} />}
     {storageFailed && <p className="storage-warning" role="status">此标签页无法保存草稿或恢复对话。</p>}
     {!analysisId ? <main className="start">{form}</main> : <main className="workspace" data-panel={mobilePanel}>
       <h1 className="sr-only">协议分析</h1>
