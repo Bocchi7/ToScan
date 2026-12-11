@@ -138,7 +138,7 @@ test('sidebar grants or declines in place and resumes only the verified document
     await page.locator('#start').click();
     await page.getByRole('button', { name: '申请读取权限' }).click();
     await expect.poll(() => page.evaluate(() => (window as any).result)).toBe(null);
-    await expect(page.getByText('未获得读取权限，本次跳过该材料。')).toBeVisible();
+    await expect(page.getByText('未获得浏览器读取权限，本次跳过该材料。此提示不代表整轮分析失败。')).toBeVisible();
     expect(env.context.pages()).toHaveLength(1);
   } finally { await env.close(); }
 });

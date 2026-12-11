@@ -34,7 +34,9 @@ export function ReadPermissionPrompts() {
     </dialog>, document.body)}
     {current.filter(item => item.status === 'declined' || item.status === 'expired').map(item =>
       <div className="read-permission-notice" key={item.request.id}>
-        <p role="status">{item.status === 'expired' ? '授权等待已超时，本次未读取该材料。' : '未获得读取权限，本次跳过该材料。'}（{new URL(item.request.target).host}）</p>
+        <p role="status">{item.status === 'expired'
+          ? '浏览器补读等待已结束，本次跳过该材料。此提示不代表整轮分析失败。'
+          : '未获得浏览器读取权限，本次跳过该材料。此提示不代表整轮分析失败。'}（{new URL(item.request.target).host}）</p>
         <button type="button" className="button secondary" onClick={() => dismissReadPermission(item)}>关闭提示</button>
       </div>)}
   </>;
