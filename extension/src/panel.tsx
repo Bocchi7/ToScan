@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { parseWebUrl, secureCaptureUrl } from '../../src/link-import.ts';
 import { App } from '../../web/src/App.tsx';
-import { createHttpApi } from '../../web/src/api.ts';
+import { createHttpApi, createModelSettingsApi } from '../../web/src/api.ts';
 import { collect } from './collect.ts';
 import { authorize } from './authorize.ts';
 import { resolveReadPermission } from './permission-client.ts';
@@ -11,6 +11,7 @@ import type { BrowserReadResult } from '../../src/contracts.ts';
 import { highlightSelection, readPageSelection } from './highlight.ts';
 import '../../web/src/styles.css';
 import './panel.css';
+import config from '../../config/default.json' with { type: 'json' };
 
 declare const __TOSCAN_WEB_ORIGIN__: string;
 const api = createHttpApi(__TOSCAN_WEB_ORIGIN__, {
@@ -20,6 +21,7 @@ const api = createHttpApi(__TOSCAN_WEB_ORIGIN__, {
   }))) === true,
   read: async (url, target, related) => (await resolveReadPermission(await chrome.runtime.sendMessage({ type: 'panel-capture', url, target, related }))) as BrowserReadResult | null,
 });
+const settingsApi = createModelSettingsApi(__TOSCAN_WEB_ORIGIN__);
 type Scan = { tabId: number; result: NonNullable<Awaited<ReturnType<typeof collect>>>; documents: string[] };
 
 function SidePanel() {
@@ -71,7 +73,7 @@ function SidePanel() {
   }, [rescan]);
   if (!scan) return <main className="panel-notice"><p role="status">{notice}</p><button onClick={rescan}>重新扫描</button></main>;
   const key = 'toscan.panel.' + scan.tabId + '.' + scan.result.documentId;
-  return <App key={key} api={api} storageKey={key} linkPicker={(rows, change) =>
+  return <App key={key} api={{ ...api, ...settingsApi }} storageKey={key} linkPicker={(rows, change) =>
     <Picker scan={scan} selected={rows} change={change} rescan={rescan} />} />;
 }
 
@@ -84,6 +86,11 @@ function Picker({ scan, selected, change, rescan }: {
     void highlightSelection(scan.tabId, scan.result.documentId, selected.filter(Boolean), scan.result.targets, scan.documents);
   }, [scan, selected]);
   function select(url: string, checked: boolean) {
+    if (checked && selected.filter(Boolean).length >= config.limits.maxInitialUrls) {
+      setScanNotice('首次分析最多选择 ' + config.limits.maxInitialUrls + ' 个协议，请取消一个后再选择。');
+      return;
+    }
+    setScanNotice('');
     change(checked ? [...selected.filter(Boolean), url] : selected.filter(item => item !== url));
   }
   async function scanFrames(origin: string, tabId: number) {

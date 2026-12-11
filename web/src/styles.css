@@ -44,6 +44,24 @@ h1, h2, h3, h4, p, ul { margin-top: 0; }
 .brand-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 8px; color: white; background: var(--accent); }
 .top-link { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid transparent; background: transparent; padding: 5px 8px; color: var(--muted); text-decoration: none; border-radius: 5px; }
 .top-link:hover { background: var(--mint); color: var(--accent-dark); }
+.settings-dialog { width: min(520px, calc(100% - 32px)); max-height: calc(100dvh - 32px); overflow: auto; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: inherit; box-shadow: 0 18px 60px #142d2940; }
+.settings-dialog::backdrop { background: #182c2859; }
+.settings-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--line); }
+.settings-header h2 { margin: 0; font-size: 19px; }
+.settings-form { display: grid; gap: 12px; padding: 20px; }
+.settings-form label:not(.settings-check) { display: grid; gap: 5px; }
+.settings-form label > span { font-weight: 650; }
+.settings-form input:not([type="checkbox"]), .settings-form select { width: 100%; min-height: 40px; border: 1px solid #c6d1cc; border-radius: 6px; padding: 7px 10px; color: #1d2a29; background: white; }
+.settings-form input:focus, .settings-form select:focus { outline: 2px solid #19866d; outline-offset: 1px; }
+.settings-form input:disabled, .settings-form select:disabled { color: var(--muted); background: #f3f5f4; }
+.settings-check { display: flex; align-items: center; gap: 8px; }
+.settings-check input { width: 17px; height: 17px; accent-color: var(--accent); }
+.settings-help { margin: -5px 0 1px; color: var(--muted); font-size: 12px; }
+.settings-loading { display: flex; align-items: center; gap: 8px; padding: 24px 20px; color: var(--muted); }
+.settings-success, .settings-error { margin: 0; padding: 8px 10px; border-radius: 5px; }
+.settings-success { color: #145f49; background: #edf8f2; border: 1px solid #c5e5d7; }
+.settings-error { color: #852f24; background: #fff0ed; border: 1px solid #edc8c0; }
+.settings-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 4px; }
 .clear-button:hover { background: #fff0ed; color: #8f3025; }
 .mock-control { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: var(--muted); }
 .mock-control select, .document-select select { border: 1px solid var(--line); border-radius: 5px; background: white; color: #263430; padding: 6px 8px; min-width: 0; }
@@ -80,6 +98,7 @@ h1, h2, h3, h4, p, ul { margin-top: 0; }
 .notice, .error-banner { color: #7a4820; background: #fff6e7; border: 1px solid #ead8be; border-radius: 5px; padding: 8px 10px; margin-bottom: 14px; overflow-wrap: anywhere; }
 .error-banner { display: flex; gap: 8px; align-items: flex-start; background: #fff0ed; border-color: #edc8c0; color: #852f24; margin: 14px 0 0; }
 .error-banner svg { margin-top: 3px; }
+.analysis-progress { margin: 14px 0 0; padding: 9px 10px; border: 1px solid #c7e4d9; border-radius: 5px; color: var(--accent-dark); background: var(--mint); }
 
 .workspace { width: min(100% - 48px, 1176px); margin: 30px auto 44px; display: grid; grid-template-columns: minmax(0, 1.38fr) minmax(0, 1fr); gap: 24px; align-items: start; }
 .conversation { display: grid; min-width: 0; gap: 20px; }
@@ -159,6 +178,7 @@ mark { background: #f8dfa0; color: #232721; padding: 1px 0; }
   .mock-control span { display: none; }
   .mock-control select { max-width: 106px; }
   .top-link { padding-inline: 4px; }
+  .project-link > span, .feedback-link > span, .settings-link > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .clear-button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .clear-button { min-width: 36px; min-height: 38px; }
   .start { width: calc(100% - 24px); margin: 25px auto; }

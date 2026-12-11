@@ -1,4 +1,4 @@
-import { ArrowUpRight, BookOpen, CircleAlert, FileSearch, Link2, LoaderCircle, MessageSquare, Plus, Send, Trash2, X } from 'lucide-react';
+import { ArrowUpRight, BookOpen, CircleAlert, FileSearch, Link2, LoaderCircle, MessageSquare, Plus, Send, Settings, Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { Citation, Source } from '../../src/contracts.ts';
@@ -8,22 +8,27 @@ import type { AnalysisApi } from './api.ts';
 import { AnswerView } from './AnswerView.tsx';
 import { EvidencePane } from './EvidencePane.tsx';
 import { ReadPermissionPrompts } from './ReadPermissionPrompts.tsx';
+import { SettingsPanel } from './SettingsPanel.tsx';
 import { defaultFeedbackUrl } from './feedback.ts';
 import { emptyDraft, emptyWorkspace, loadWorkspace, saveWorkspace, selectCitation } from './workspace.ts';
 import type { EvidenceSelection } from './workspace.ts';
 
-export function App({ api, mockControls, feedbackUrl, storageKey, linkPicker }: {
+export function App({ api, mockControls, feedbackUrl, storageKey, linkPicker, openSettings }: {
   api: AnalysisApi; mockControls?: React.ReactNode; feedbackUrl?: string; storageKey?: string;
   linkPicker?: (rows: string[], change: (rows: string[]) => void) => React.ReactNode;
+  openSettings?: boolean;
 }) {
   const [initial] = useState(() => loadWorkspace(storageKey));
   const [workspace, setWorkspace] = useState(initial.workspace);
   const [storageFailed, setStorageFailed] = useState(initial.storageFailed);
   const [pending, setPending] = useState<'submit' | 'clear' | null>(null);
+  const [pendingSince, setPendingSince] = useState<number | null>(null);
+  const [pendingSeconds, setPendingSeconds] = useState(0);
   const [error, setError] = useState('');
   const [checked, setChecked] = useState(false);
   const [mobilePanel, setMobilePanel] = useState<'chat' | 'evidence'>('chat');
   const [importNotice, setImportNotice] = useState(initial.imported?.error ?? '');
+  const [settingsOpen, setSettingsOpen] = useState(openSettings ?? false);
   const mutation = useRef(false);
   const latestTurn = workspace.turns.at(-1);
   const analysisId = latestTurn?.answer.analysisId;
@@ -35,6 +40,17 @@ export function App({ api, mockControls, feedbackUrl, storageKey, linkPicker }: 
   const { urls, invalid } = reviewLinks(draft.rows);
   const linkRequired = (!analysisId || expired) && !urls.length && !invalid.length;
   const feedback = parseWebUrl(feedbackUrl?.trim() || import.meta.env.VITE_TOSCAN_FEEDBACK_URL?.trim() || defaultFeedbackUrl);
+
+  useEffect(() => {
+    if (!pendingSince) {
+      setPendingSeconds(0);
+      return;
+    }
+    const update = () => setPendingSeconds(Math.floor((Date.now() - pendingSince) / 1000));
+    update();
+    const timer = window.setInterval(update, 1000);
+    return () => window.clearInterval(timer);
+  }, [pendingSince]);
 
   useEffect(() => {
     if (initial.imported) history.replaceState(history.state, '', location.pathname + location.search);
@@ -100,6 +116,7 @@ export function App({ api, mockControls, feedbackUrl, storageKey, linkPicker }: 
 
     mutation.current = true;
     setPending('submit');
+    setPendingSince(Date.now());
     const input = { rows: urls, question };
     const continuing = analysisId && !expired;
     try {
@@ -128,6 +145,7 @@ export function App({ api, mockControls, feedbackUrl, storageKey, linkPicker }: 
     } finally {
       mutation.current = false;
       setPending(null);
+      setPendingSince(null);
     }
   }
 
@@ -144,6 +162,7 @@ export function App({ api, mockControls, feedbackUrl, storageKey, linkPicker }: 
     if (!analysisId || mutation.current || !window.confirm('清除当前对话及其原文快照？')) return;
     mutation.current = true;
     setPending('clear');
+    setPendingSince(Date.now());
     setError('');
     setMobilePanel('chat');
     try {
@@ -155,6 +174,7 @@ export function App({ api, mockControls, feedbackUrl, storageKey, linkPicker }: 
     } finally {
       mutation.current = false;
       setPending(null);
+      setPendingSince(null);
     }
   }
 
@@ -213,6 +233,10 @@ export function App({ api, mockControls, feedbackUrl, storageKey, linkPicker }: 
         onChange={(event) => setWorkspace((current) => ({ ...current, draft: { ...current.draft, question: event.target.value } }))} />
       {checked && !draft.question.trim() && <small id="question-error" className="field-error">请填写问题。</small>}
     </fieldset>
+    {pending === 'submit' && <p className="analysis-progress" role="status">
+      已用时 {pendingSeconds >= 60 ? `${Math.floor(pendingSeconds / 60)} 分 ${pendingSeconds % 60} 秒` : `${pendingSeconds} 秒`}。正在读取协议并整理可核对的原文，请耐心等待。
+    </p>}
+    {error && <p className="error-banner" role="alert"><CircleAlert size={17} aria-hidden="true" />{error}</p>}
     <div className="composer-footer">
       <p>提交即同意将问题、协议材料及本次对话历史发送给托管模型。当前标签页会暂存对话。</p>
       <button type="submit" className="button primary" disabled={pending !== null}>
@@ -220,8 +244,7 @@ export function App({ api, mockControls, feedbackUrl, storageKey, linkPicker }: 
         {pending === 'submit' ? '分析中…' : expired ? '同意并重新分析' : analysisId ? '同意并追问' : '同意并分析'}
       </button>
     </div>
-    {pending === 'submit' && <p className="sr-only" role="status">正在分析，请稍候。</p>}
-    {error && <p className="error-banner" role="alert"><CircleAlert size={17} aria-hidden="true" />{error}</p>}
+    {pending === 'submit' && <p className="sr-only">正在分析，请稍候。</p>}
     <ReadPermissionPrompts />
   </form>;
 
@@ -231,16 +254,22 @@ export function App({ api, mockControls, feedbackUrl, storageKey, linkPicker }: 
         <div className="brand"><span className="brand-icon"><FileSearch size={21} aria-hidden="true" /></span><span>ToScan</span></div>
         <div className="topbar-actions">
           {mockControls}
-          <a className="top-link" href="https://github.com/Bocchi7/ToScan" target="_blank" rel="noopener noreferrer" title="在新标签页打开项目主页">
-            项目主页<ArrowUpRight size={15} aria-hidden="true" />
+          <a className="top-link project-link" href="https://github.com/Bocchi7/ToScan" target="_blank" rel="noopener noreferrer" title="在新标签页打开项目主页">
+            <span>项目主页</span><ArrowUpRight size={15} aria-hidden="true" />
           </a>
-          {feedback && <a className="top-link" href={feedback.href} target="_blank" rel="noopener noreferrer" title="在新标签页打开问题反馈">问题反馈<ArrowUpRight size={15} aria-hidden="true" /></a>}
+          {feedback && <a className="top-link feedback-link" href={feedback.href} target="_blank" rel="noopener noreferrer" title="在新标签页打开问题反馈"><span>问题反馈</span><ArrowUpRight size={15} aria-hidden="true" /></a>}
+          {api.getSettings && api.updateSettings && <button className="top-link settings-link" type="button"
+            onClick={() => setSettingsOpen(true)} title="修改模型设置" aria-haspopup="dialog">
+            <Settings size={16} aria-hidden="true" /><span>设置</span>
+          </button>}
           {analysisId && <button className="top-link clear-button" type="button" onClick={clear} disabled={pending !== null} title="清除对话">
             <Trash2 size={16} aria-hidden="true" /><span>{pending === 'clear' ? '清除中…' : '清除对话'}</span>
           </button>}
         </div>
       </div>
     </header>
+    {settingsOpen && api.getSettings && api.updateSettings &&
+      <SettingsPanel api={{ getSettings: api.getSettings, updateSettings: api.updateSettings }} onClose={() => setSettingsOpen(false)} />}
     {storageFailed && <p className="storage-warning" role="status">此标签页无法保存草稿或恢复对话。</p>}
     {!analysisId ? <main className="start">{form}</main> : <main className="workspace" data-panel={mobilePanel}>
       <h1 className="sr-only">协议分析</h1>

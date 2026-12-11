@@ -4,6 +4,7 @@ import type { ChatCompletionCreateParamsNonStreaming } from 'openai/resources/ch
 import defaults from '../../config/default.json' with { type: 'json' };
 import { AnalysisError } from './errors.ts';
 import { analysisTools } from './tools.ts';
+import { reasoningEfforts, supportsDeepSeekThinking } from '../contracts.ts';
 
 export interface ModelToolCall {
   id: string;
@@ -37,7 +38,6 @@ export interface ModelClient {
   generate(input: ModelInput): Promise<ModelResult>;
 }
 
-const reasoningEfforts = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'] as const;
 type ReasoningEffort = typeof reasoningEfforts[number];
 
 function isReasoningEffort(value: string): value is ReasoningEffort {
@@ -46,6 +46,7 @@ function isReasoningEffort(value: string): value is ReasoningEffort {
 
 export interface ChatModelOptions {
   provider?: 'deepseek';
+  apiFormat?: 'openai-chat';
   baseUrl: string;
   apiKey: string;
   model: string;
@@ -72,7 +73,8 @@ export function createChatModel(options: ChatModelOptions, fetcher: typeof fetch
   const maxCompletionTokens = options.maxCompletionTokens;
   const provider = options.provider ?? 'deepseek';
   // SDK compatibility alone does not mean a model has been adapted.
-  if (provider !== 'deepseek' || options.model !== 'deepseek-flash') {
+  if (options.apiFormat !== 'openai-chat' && (provider !== 'deepseek' ||
+      !['deepseek-flash', 'deepseek-v4.1-flash'].includes(options.model))) {
     throw new AnalysisError('INVALID_CONFIG', '当前仅支持 deepseek / deepseek-flash，未发送模型请求。');
   }
   let baseUrl: URL;
@@ -100,6 +102,7 @@ export function createChatModel(options: ChatModelOptions, fetcher: typeof fetch
     logLevel: 'off',
   });
   const model = options.model;
+  const deepSeekThinking = options.apiFormat === undefined || supportsDeepSeekThinking(model);
   const thinking = options.thinking ?? 'enabled';
   const reasoningEffort = options.reasoningEffort ?? 'high';
 
@@ -116,8 +119,8 @@ export function createChatModel(options: ChatModelOptions, fetcher: typeof fetch
         stream: false,
         ...(input.allowTools ? { tools: analysisTools, tool_choice: 'auto' as const } : {}),
         ...(maxCompletionTokens !== undefined ? { max_tokens: maxCompletionTokens } : {}),
-        thinking: { type: thinking },
-        ...(thinking === 'enabled' ? { reasoning_effort: reasoningEffort } : {}),
+        ...(deepSeekThinking ? { thinking: { type: thinking },
+          ...(thinking === 'enabled' ? { reasoning_effort: reasoningEffort } : {}) } : {}),
       };
       trace('model.config', { model, timeoutMs, thinking, ...(thinking === 'enabled' ? { reasoningEffort } : {}) });
       try {
@@ -153,7 +156,7 @@ export function createChatModel(options: ChatModelOptions, fetcher: typeof fetch
           });
         }
         // Keep reasoning with the assistant turn for DeepSeek tool-call continuation.
-        const reasoning = typeof message.reasoning_content === 'string'
+        const reasoning = deepSeekThinking && typeof message.reasoning_content === 'string'
           ? { reasoning_content: message.reasoning_content } : {};
         if (toolResponse) {
           return { type: 'tool_calls', message: {

@@ -1,4 +1,4 @@
-import type { AnswerResponse, BrowserDocument, BrowserReadResult, CreateAnalysisRequest, DocumentSnapshot, FollowUpRequest } from '../../src/contracts.ts';
+import type { AnswerResponse, BrowserDocument, BrowserReadResult, CreateAnalysisRequest, DocumentSnapshot, FollowUpRequest, ModelSettings, UpdateModelSettings } from '../../src/contracts.ts';
 import { maxBrowserTextBytes } from '../../src/contracts.ts';
 import { needsReadPermission } from '../../src/browser-permission.ts';
 import { cancelReadPermission, requestReadPermission, readPermissionDeclined, resetReadPermissionDecisions } from './read-permission.ts';
@@ -9,6 +9,8 @@ export interface AnalysisApi {
   followUp(id: string, input: FollowUpRequest): Promise<AnswerResponse>;
   document(id: string, documentId: string, signal: AbortSignal): Promise<DocumentSnapshot>;
   clear(id: string): Promise<void>;
+  getSettings?(): Promise<ModelSettings>;
+  updateSettings?(input: UpdateModelSettings): Promise<ModelSettings>;
 }
 
 export class RequestError extends Error {
@@ -244,12 +246,36 @@ export function createHttpApi(origin = '', reader?: DocumentReader): AnalysisApi
 
 export const httpApi = createHttpApi();
 
+export function createModelSettingsApi(origin = '') {
+  return { async getSettings(): Promise<ModelSettings> {
+    const response = await fetch(origin + '/api/settings', { headers: { 'X-ToScan-Settings': '1' }, cache: 'no-store', redirect: 'error' });
+    if (!response.ok) throw new Error('无法读取设置，请通过本机工作台访问。');
+    return response.json();
+  },
+  async updateSettings(input: UpdateModelSettings): Promise<ModelSettings> {
+    const response = await fetch(origin + '/api/settings', {
+      method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-ToScan-Settings': '1' },
+      body: JSON.stringify(input), redirect: 'error',
+    });
+    if (response.ok) return response.json();
+    const result = await response.json().catch(() => null);
+    if (response.status === 400 && result?.error?.code === 'INVALID_SETTINGS') throw new Error(result.error.message);
+    throw new Error('无法保存设置，请检查本地服务。');
+  },
+  } };
+
+export const modelSettingsApi = createModelSettingsApi();
+
 const messages: Record<string, string> = {
-  INVALID_INPUT: '提交内容有误或超出服务限制，请调整链接或问题后重试。',
+  INVALID_INPUT: '提交内容有误或超出服务限制，请检查协议数量、链接或问题后重试。',
   NOT_FOUND: '此对话已无法访问，可用当前草稿重新分析。',
   ANALYSIS_BUSY: '此对话仍在处理，请稍后重试。',
   ANALYSIS_FAILED: '服务暂时无法完成分析，请重试。',
   ANALYSIS_TIMEOUT: '分析超时，已保留草稿。',
+  MODEL_REQUEST_FAILED: '模型服务请求失败，请检查 API 地址、模型状态和网络连接。',
+  MODEL_RESPONSE_INVALID: '模型返回内容无效，请重试或检查模型兼容性。',
+  SETTINGS_FORBIDDEN: '设置请求被拒绝，请确认当前页面通过本机工作台打开。',
+  MODEL_NOT_CONFIGURED: '模型尚未配置，请在工作台的「设置」中填写 API 连接信息。',
   NOT_IMPLEMENTED: '分析服务尚未接入。',
 };
 
