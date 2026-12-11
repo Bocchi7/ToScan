@@ -272,6 +272,9 @@ const messages: Record<string, string> = {
   ANALYSIS_BUSY: '此对话仍在处理，请稍后重试。',
   ANALYSIS_FAILED: '服务暂时无法完成分析，请重试。',
   ANALYSIS_TIMEOUT: '分析超时，已保留草稿。',
+  MODEL_REQUEST_FAILED: '模型服务请求失败，请检查 API 地址、模型状态和网络连接。',
+  MODEL_RESPONSE_INVALID: '模型返回内容无效，请重试或检查模型兼容性。',
+  SETTINGS_FORBIDDEN: '设置请求被拒绝，请确认当前页面通过本机工作台打开。',
   MODEL_NOT_CONFIGURED: '模型尚未配置，请在工作台的「设置」中填写 API 连接信息。',
   NOT_IMPLEMENTED: '分析服务尚未接入。',
 };

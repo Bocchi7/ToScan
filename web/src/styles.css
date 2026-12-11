@@ -98,6 +98,7 @@ h1, h2, h3, h4, p, ul { margin-top: 0; }
 .notice, .error-banner { color: #7a4820; background: #fff6e7; border: 1px solid #ead8be; border-radius: 5px; padding: 8px 10px; margin-bottom: 14px; overflow-wrap: anywhere; }
 .error-banner { display: flex; gap: 8px; align-items: flex-start; background: #fff0ed; border-color: #edc8c0; color: #852f24; margin: 14px 0 0; }
 .error-banner svg { margin-top: 3px; }
+.analysis-progress { margin: 14px 0 0; padding: 9px 10px; border: 1px solid #c7e4d9; border-radius: 5px; color: var(--accent-dark); background: var(--mint); }
 
 .workspace { width: min(100% - 48px, 1176px); margin: 30px auto 44px; display: grid; grid-template-columns: minmax(0, 1.38fr) minmax(0, 1fr); gap: 24px; align-items: start; }
 .conversation { display: grid; min-width: 0; gap: 20px; }

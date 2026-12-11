@@ -22,6 +22,8 @@ export function App({ api, mockControls, feedbackUrl, storageKey, linkPicker, op
   const [workspace, setWorkspace] = useState(initial.workspace);
   const [storageFailed, setStorageFailed] = useState(initial.storageFailed);
   const [pending, setPending] = useState<'submit' | 'clear' | null>(null);
+  const [pendingSince, setPendingSince] = useState<number | null>(null);
+  const [pendingSeconds, setPendingSeconds] = useState(0);
   const [error, setError] = useState('');
   const [checked, setChecked] = useState(false);
   const [mobilePanel, setMobilePanel] = useState<'chat' | 'evidence'>('chat');
@@ -38,6 +40,17 @@ export function App({ api, mockControls, feedbackUrl, storageKey, linkPicker, op
   const { urls, invalid } = reviewLinks(draft.rows);
   const linkRequired = (!analysisId || expired) && !urls.length && !invalid.length;
   const feedback = parseWebUrl(feedbackUrl?.trim() || import.meta.env.VITE_TOSCAN_FEEDBACK_URL?.trim() || defaultFeedbackUrl);
+
+  useEffect(() => {
+    if (!pendingSince) {
+      setPendingSeconds(0);
+      return;
+    }
+    const update = () => setPendingSeconds(Math.floor((Date.now() - pendingSince) / 1000));
+    update();
+    const timer = window.setInterval(update, 1000);
+    return () => window.clearInterval(timer);
+  }, [pendingSince]);
 
   useEffect(() => {
     if (initial.imported) history.replaceState(history.state, '', location.pathname + location.search);
@@ -103,6 +116,7 @@ export function App({ api, mockControls, feedbackUrl, storageKey, linkPicker, op
 
     mutation.current = true;
     setPending('submit');
+    setPendingSince(Date.now());
     const input = { rows: urls, question };
     const continuing = analysisId && !expired;
     try {
@@ -131,6 +145,7 @@ export function App({ api, mockControls, feedbackUrl, storageKey, linkPicker, op
     } finally {
       mutation.current = false;
       setPending(null);
+      setPendingSince(null);
     }
   }
 
@@ -147,6 +162,7 @@ export function App({ api, mockControls, feedbackUrl, storageKey, linkPicker, op
     if (!analysisId || mutation.current || !window.confirm('清除当前对话及其原文快照？')) return;
     mutation.current = true;
     setPending('clear');
+    setPendingSince(Date.now());
     setError('');
     setMobilePanel('chat');
     try {
@@ -158,6 +174,7 @@ export function App({ api, mockControls, feedbackUrl, storageKey, linkPicker, op
     } finally {
       mutation.current = false;
       setPending(null);
+      setPendingSince(null);
     }
   }
 
@@ -216,6 +233,10 @@ export function App({ api, mockControls, feedbackUrl, storageKey, linkPicker, op
         onChange={(event) => setWorkspace((current) => ({ ...current, draft: { ...current.draft, question: event.target.value } }))} />
       {checked && !draft.question.trim() && <small id="question-error" className="field-error">请填写问题。</small>}
     </fieldset>
+    {pending === 'submit' && <p className="analysis-progress" role="status">
+      已用时 {pendingSeconds >= 60 ? `${Math.floor(pendingSeconds / 60)} 分 ${pendingSeconds % 60} 秒` : `${pendingSeconds} 秒`}。正在读取协议并整理可核对的原文，请耐心等待。
+    </p>}
+    {error && <p className="error-banner" role="alert"><CircleAlert size={17} aria-hidden="true" />{error}</p>}
     <div className="composer-footer">
       <p>提交即同意将问题、协议材料及本次对话历史发送给托管模型。当前标签页会暂存对话。</p>
       <button type="submit" className="button primary" disabled={pending !== null}>
@@ -223,8 +244,7 @@ export function App({ api, mockControls, feedbackUrl, storageKey, linkPicker, op
         {pending === 'submit' ? '分析中…' : expired ? '同意并重新分析' : analysisId ? '同意并追问' : '同意并分析'}
       </button>
     </div>
-    {pending === 'submit' && <p className="sr-only" role="status">正在分析，请稍候。</p>}
-    {error && <p className="error-banner" role="alert"><CircleAlert size={17} aria-hidden="true" />{error}</p>}
+    {pending === 'submit' && <p className="sr-only">正在分析，请稍候。</p>}
     <ReadPermissionPrompts />
   </form>;
 
