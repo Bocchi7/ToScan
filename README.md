@@ -7,7 +7,15 @@ ToScan 是一个面向公开用户协议和隐私政策的问答工具。给出�
 - **协议读取**支持公开 HTML、纯文本和带文字层的 PDF。后端先尝试提取正文，必要时用独立的 Chromium 渲染动态页面。符合条件的读取失败可以由扩展补读，涉及新站点或跳转目标时界面会提示授权。缺少文字层的扫描件需要先做 OCR。
 - **证据核对**会在展示前检查引文是否出现在所指的原文段落中。核对失败的结论会被移除，无法读取或缺少材料的情况会在结果中列出。
 
-## 从源码运行
+## Windows 一键安装
+
+1. 下载项目 ZIP 并解压到本机文件夹。[下载 ZIP](https://github.com/Bocchi7/ToScan/archive/refs/heads/main.zip)
+2. 双击解压目录中的 `Install-ToScan.cmd`。脚本会检查 Node.js，缺少合适版本时通过 WinGet 安装，然后准备依赖、Chromium 和 Chrome 扩展。
+3. 安装完成后，脚本会打开工作台。在右上角的 **设置** 中填写 API 地址、模型名称和自己的 API 密钥，再开始分析。
+
+之后双击 `Start-ToScan.cmd` 启动。工作台使用 [http://127.0.0.1:5173/](http://127.0.0.1:5173/)，使用期间保留启动窗口。更新或重新安装前先关闭该窗口。需要使用 Chrome 侧边栏时，在 Chrome 中加载同一目录下的 `dist/extension`，步骤见下文。
+
+## 从命令行运行
 
 需要 **Node.js 24 或更高版本**和 npm。使用扩展时还需要支持侧边栏的 Chrome。如已克隆仓库，进入仓库根目录后从安装依赖开始。
 
@@ -20,7 +28,7 @@ npx playwright install chromium
 
 ### 1. 配置模型
 
-复制 [环境变量示例](.env.example) 为仓库根目录下的 `.env`，再填写自己的 API 密钥。Windows PowerShell 可用 `Copy-Item .env.example .env`，macOS 或 Linux 可用 `cp .env.example .env`。已有 `.env` 时直接编辑。
+可在启动后通过网页的 **设置** 配置模型，也可提前复制 [环境变量示例](.env.example) 为仓库根目录下的 `.env`，再填写自己的 API 密钥。Windows PowerShell 可用 `Copy-Item .env.example .env`，macOS 或 Linux 可用 `cp .env.example .env`。已有 `.env` 时直接编辑。
 
 ```dotenv
 TOSCAN_MODEL_PROVIDER=deepseek
@@ -33,12 +41,12 @@ TOSCAN_MODEL_NAME=deepseek-flash
 | --- | --- |
 | `TOSCAN_MODEL_API_KEY` | 服务端 API 密钥。留空时读取 `DEEPSEEK_API_KEY`。 |
 | `TOSCAN_MODEL_BASE_URL` | 模型 API 基址。通过兼容网关访问时填网关的 API 基址，例如 `http://localhost:3001/v1`。SDK 会追加 `/chat/completions`。 |
-| `TOSCAN_MODEL_PROVIDER`、`TOSCAN_MODEL_NAME` | 仓库当前支持 `deepseek` 和 `deepseek-flash` 这一组合。配置错误会在 API 启动时被拒绝。 |
+| `TOSCAN_MODEL_NAME` | 使用模型服务提供的模型名称。工作台调用兼容 OpenAI Chat Completions 的 API。 |
 | `TOSCAN_MODEL_THINKING`、`TOSCAN_MODEL_REASONING_EFFORT` | 控制模型的思考开关和强度。 |
 | `TOSCAN_MODEL_TIMEOUT_MS`、`TOSCAN_MODEL_MAX_COMPLETION_TOKENS` | 可选，分别覆盖单次模型调用的超时和输出 token 上限。 |
 | `TOSCAN_DEBUG_LOG` | 设为 `1` 时，后端终端输出结构化诊断，包括读取阶段和耗时。 |
 
-将密钥保存在服务端 `.env`。`VITE_` 开头的变量用于前端或扩展构建，适合填写公开地址。整轮分析超时、网页读取预算、链接数量和会话有效期在 [运行配置](config/default.json) 中维护。
+密钥保存在服务端。网页保存的配置位于本机的 `.toscan-settings.json`，会覆盖环境变量中相应的设置。`VITE_` 开头的变量用于前端或扩展构建，适合填写公开地址。整轮分析超时、网页读取预算、链接数量和会话有效期的默认值在 [运行配置](config/default.json) 中维护。
 
 ### 2. 启动网页
 
@@ -56,7 +64,7 @@ npm run dev
 
 ## 安装与使用 Chrome 扩展
 
-保持网页和 API 运行。构建时将 `VITE_TOSCAN_WEB_URL` 指向实际使用的工作台源地址，浏览器中也使用同一个主机名和端口。
+保持工作台运行。Windows 一键安装会生成 `dist/extension`，可直接从 Chrome 加载步骤开始。手动构建时将 `VITE_TOSCAN_WEB_URL` 指向实际使用的工作台源地址，浏览器中也使用同一个主机名和端口。
 
 Windows PowerShell
 
