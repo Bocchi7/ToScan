@@ -9,8 +9,7 @@ call scripts\windows-node.cmd
 if errorlevel 1 goto :needsInstall
 if not exist "dist\web\index.html" goto :needsInstall
 if not exist "node_modules\vite\package.json" goto :needsInstall
-node.exe --env-file-if-exists=.env scripts\start-local.mjs
-if errorlevel 1 goto :startError
+node.exe --env-file-if-exists=.env "%~dp0scripts\start-local.mjs" || goto :startError
 popd
 exit /b 0
 
