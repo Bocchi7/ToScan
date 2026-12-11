@@ -29,13 +29,12 @@ function sendResult<T>(reply: FastifyReply, result: ServiceResult<T>, status: nu
 
 function allowSettings(request: FastifyRequest) {
   const host = URL.parse('http://' + request.headers.host);
-  const origin = request.headers.origin && URL.parse(request.headers.origin);
-  return host && loopbackHosts.includes(host.hostname) &&
+  const origin = request.headers.origin ? URL.parse(request.headers.origin) : undefined;
+  const localHost = host && loopbackHosts.includes(host.hostname);
+  const localOrigin = origin && origin.protocol === 'http:' && loopbackHosts.includes(origin.hostname);
+  return localHost &&
     request.headers['x-toscan-settings'] === '1' &&
-    (!request.headers.origin || (origin && (
-      origin.host === host.host && ['http:', 'https:'].includes(origin.protocol) ||
-      origin.protocol === 'chrome-extension:'
-    )));
+    (!request.headers.origin || localOrigin || origin?.protocol === 'chrome-extension:');
 }
 
 interface AppOptions {
