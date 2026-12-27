@@ -1,0 +1,106 @@
+{
+  "node": "v24.14.0",
+  "platform": "win32",
+  "synthetic": {
+    "summary": {
+      "baseline": {
+        "positive": 30,
+        "nonempty": 23,
+        "nonemptyRate": 0.7667,
+        "exact": 14,
+        "exactRate": 0.4667,
+        "precision": 0.5639,
+        "recall": 0.6447,
+        "f1": 0.589,
+        "negative": 12,
+        "rejected": 2,
+        "rejectionRate": 0.1667,
+        "meanMs": 0.0396,
+        "p95Ms": 0.1205,
+        "errors": [
+          "headline",
+          "hidden",
+          "login-controls",
+          "css-hidden",
+          "breadcrumbs",
+          "replace",
+          "refresh",
+          "same-frame",
+          "two-step",
+          "same-target",
+          "alternate",
+          "fixed-write",
+          "delayed",
+          "click-free",
+          "split",
+          "spa-state",
+          "brand",
+          "loading",
+          "captcha",
+          "login",
+          "network",
+          "error-200",
+          "conflicting",
+          "directory",
+          "gateway",
+          "javascript-required"
+        ]
+      },
+      "toscan": {
+        "positive": 30,
+        "nonempty": 30,
+        "nonemptyRate": 1,
+        "exact": 30,
+        "exactRate": 1,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "negative": 12,
+        "rejected": 12,
+        "rejectionRate": 1,
+        "meanMs": 0.2009,
+        "p95Ms": 0.3455,
+        "errors": []
+      }
+    }
+  },
+  "historical": {
+    "summary": {
+      "reference": "2026-12-04",
+      "mode": "cached",
+      "total": 131,
+      "missing": [
+        {
+          "domain": "liblib.tv",
+          "reason": "NO_CACHE"
+        },
+        {
+          "domain": "pbcdci.cn",
+          "reason": "NO_CACHE"
+        }
+      ],
+      "baseline": {
+        "available": 129,
+        "nonempty": 126,
+        "bodyMatch": 83,
+        "quotes3": 124,
+        "strict": 83,
+        "strictRate": 0.6434,
+        "strictOfAll": 0.6336,
+        "meanMs": 6.2715,
+        "p95Ms": 20.4116
+      },
+      "toscan": {
+        "available": 129,
+        "nonempty": 127,
+        "bodyMatch": 114,
+        "quotes3": 127,
+        "strict": 113,
+        "strictRate": 0.876,
+        "strictOfAll": 0.8626,
+        "meanMs": 10.5613,
+        "p95Ms": 35.2957
+      }
+    }
+  }
+}

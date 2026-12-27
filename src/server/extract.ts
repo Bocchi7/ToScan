@@ -1,4 +1,9 @@
+import { restoreLoadVisibility } from './load-visibility.ts';
+import { isDocumentMenu, restoreDocumentWrite } from './document-stream.ts';
+import { publishedContact, restorePublishedTemplate } from './static-publication.ts';
 import { publishedContent } from './published-content.ts';
+import { collectVisibilityHints, inlineHidden, markStaticVisibility, matchesVisibilityHint, visualEffect,
+  type VisibilityHints } from './visibility.ts';
 import { parse, parseFragment, type DefaultTreeAdapterTypes } from 'parse5';
 import type { Paragraph } from '../contracts.ts';
 import { parseWebUrl } from '../link-import.ts';
@@ -11,7 +16,7 @@ const block = new Set(['address', 'article', 'aside', 'blockquote', 'br', 'dd', 
   'ol', 'p', 'pre', 'section', 'table', 'td', 'th', 'tr', 'ul']);
 const tidy = (text: string) => text.replace(/\s+/gu, ' ').trim();
 const attribute = (el: Element, key: string) => el.attrs.find(a => a.name === key)?.value;
-const styledHidden = (el: Element) => /(?:^|;)\s*display\s*:\s*none\s*(?:!important\s*)?(?:;|$)/i.test(attribute(el, 'style') ?? '');
+const styledHidden = (el: Element) => inlineHidden(attribute(el, 'style') ?? '');
 
 export interface ExtractedPage {
   url: string;
@@ -29,6 +34,7 @@ export interface ExtractedPage {
   hasLanguageRoutes?: true;
   rewritesVisibleText?: true;
   awaitingPublishedProse?: true;
+  hasSignInField?: true;
   contentSignals?: {
     emptyContentRoot: boolean;
     titleOnly: boolean;
@@ -50,13 +56,34 @@ function visit(root: Node, enter: (node: Node) => boolean | void, leave?: (el: E
   }
 }
 
-function textOf(el: Element, includeDisclosureLabels = false) {
+// Some published documents wrap whole lists and paragraphs in <label>.
+// A real field label, including one wrapping a nested control, is still UI.
+function proseLabel(el: Element) {
+  if (el.tagName !== 'label' || attribute(el, 'for') !== undefined) return false;
+  let prose = false;
+  let control = false;
+  visit(el, node => {
+    if (!('tagName' in node)) return;
+    if (node !== el && ['input','button','select','textarea','label','form'].includes(node.tagName)) {
+      control = true;
+      return false;
+    }
+    if (['p','li','table'].includes(node.tagName)) prose = true;
+  });
+  return prose && !control;
+}
+
+function textOf(el: Element, includeDisclosureLabels = false, inspect?: (child: Element) => void) {
   const parts: string[] = [];
   visit(el, node => {
     if ('tagName' in node) {
       const disclosure = includeDisclosureLabels && node.tagName === 'button' &&
         attribute(node, 'aria-expanded') !== undefined;
-      if ((skip.has(node.tagName) && !disclosure) || attribute(node, 'hidden') !== undefined) return false;
+      // The caller may be inspecting a collapsed panel itself. Its hidden
+      // descendants should never contribute to a heading or link label.
+      if ((skip.has(node.tagName) && !disclosure && !proseLabel(node)) || attribute(node, 'hidden') !== undefined ||
+          (node !== el && (styledHidden(node) || attribute(node, 'aria-hidden') === 'true'))) return false;
+      if (node !== el) inspect?.(node);
     }
     if ('value' in node && node.nodeName === '#text') parts.push(node.value);
   });
@@ -77,6 +104,31 @@ function isEntryForm(el: Element) {
 }
 
 const children = (el: Element) => el.childNodes.filter((n): n is Element => 'tagName' in n);
+
+// Give generic links their own sentence, never a neighbouring link's description.
+// Keep the paragraph itself unchanged for verbatim citations.
+function linkLabel(anchor: Element, fallback: string) {
+  const label = textOf(anchor) || attribute(anchor, 'aria-label') || fallback;
+  if (!/^(?:点击此处|点此|此处|查看详情|click here|here)$/iu.test(label)) return label;
+  let parent = anchor.parentNode;
+  while (parent && 'tagName' in parent && !block.has(parent.tagName)) parent = parent.parentNode;
+  if (!parent || !('tagName' in parent) || !['p','li','td'].includes(parent.tagName)) return label;
+  const parts: string[] = [];
+  let links = 0;
+  visit(parent, node => {
+    if ('tagName' in node) {
+      if (skip.has(node.tagName) || styledHidden(node) || attribute(node,'hidden') !== undefined ||
+          attribute(node,'aria-hidden') === 'true') return false;
+      if (node.tagName === 'a') links++;
+    }
+    if ('value' in node && node.nodeName === '#text') parts.push(node.value);
+  });
+  if (links !== 1) return label;
+  const context = tidy(parts.join(''));
+  if (context.indexOf(label) !== context.lastIndexOf(label)) return label;
+  const sentence = context.split(/[。！？；]|[.!?]\s/u).find(s => s.includes(label))?.trim();
+  return sentence && sentence.length <= 100 ? sentence : label;
+}
 
 // Older viewers often pair a list of short tab labels with a sibling group
 // of documents. Require a unique label matching each title, in source order.
@@ -104,9 +156,17 @@ function documentTabs(group: Element) {
   return { menu, panels, titles };
 }
 
-export function extractPage(html: string, url: string, rendered = false): ExtractedPage {
+export function extractPage(html: string, url: string, rendered = false,
+    headers?: Record<string, string>, awaiting?: Map<string, string>): ExtractedPage {
+  // CSP may prevent an inline write or style from taking effect. Browser
+  // rendering enforces the original headers. Do not guess at policy semantics.
+  const allowInline = !rendered && !headers?.['content-security-policy'];
   const tree = parse(html);
+  const staticVisibility = allowInline && /<style\b/i.test(html) && /(?:display|visibility)\b/i.test(html) && markStaticVisibility(tree);
+  if (allowInline && /\bdocument\s*\.\s*write(?:ln)?\s*\(/.test(html)) restoreDocumentWrite(tree);
   const pageUrl = new URL(url);
+  if (allowInline && html.includes('window.onload') && /<body\b[^>]*display\s*:\s*none/i.test(html))
+    restoreLoadVisibility(tree, pageUrl);
   const directoryHome = pageUrl.pathname === '/' && !pageUrl.search && !pageUrl.hash;
   const noticeLabels = new Set<string>();
   const noticeDialogs: Array<{label: string; body: Element}> = [];
@@ -143,26 +203,59 @@ export function extractPage(html: string, url: string, rendered = false): Extrac
   let hasSerializedParagraphs = false;
   let rewritesVisibleText = false;
   let policyApp: Element | undefined;
+  let applicationMount = false;
+  let hasExecutableScripts = false;
+  let visibilityUncertain = false;
   const insertedBodyIds = new Set<string>();
   let language = '';
   let localizedText = false;
   let offersChinese = false;
   let hasLanguageRoutes = false;
   let needsVisibilityCheck = false;
+  let restoredWrites = false;
   const substitutedClasses = new Set<string>();
   const visibilityClasses = new Set<string>();
+  const possiblyHidden: VisibilityHints = new Map();
   const toggledClasses = new Set<string>();
+  let hasSignInField = false;
   let hasUrlSelectedPanels = false;
-  let hasExecutableScripts = false;
-  let visibilityUncertain = false;
   let base = url;
   let baseFound = false;
+  const surroundingLinks = new Map<string, string>();
   const links = new Map<string, string>();
+  function collectLink(node: Element, into: Map<string, string>) {
+    if (into.size >= 150) return;
+    const href = attribute(node, 'href')?.trim();
+    if (!href || (href.startsWith('#') && !/^#!?\//u.test(href))) return;
+    const resolved = URL.parse(href, base);
+    if (!resolved || !parseWebUrl(resolved.href) || resolved.href === pageUrl.href ||
+        resolved.pathname.startsWith('/cdn-cgi/l/email-protection')) return;
+    if (resolved.href.split('#')[0] === pageUrl.href.split('#')[0] &&
+        resolved.hash && !/^#!?\//u.test(resolved.hash)) return;
+    const label = linkLabel(node, resolved.hostname);
+    if (!into.has(resolved.href) || label.length > into.get(resolved.href)!.length)
+      into.set(resolved.href, label);
+  }
   visit(tree, node => {
     if (!('tagName' in node)) return;
     const tag = node.tagName;
+    // Do not accept an old edition just because the browser emitted two
+    // identical snapshots while its replacement was still being fetched.
+    if (rendered && awaiting?.size) {
+      const prior = awaiting.get(attribute(node, 'id') ?? '');
+      if (prior !== undefined) {
+        const current = textOf(node);
+        if (!current || prior === current) needsVisibilityCheck = true;
+      }
+    }
+    if (tag === 'input' && (attribute(node, 'type')?.toLowerCase() === 'password' ||
+        /^(?:current-password|one-time-code)$/i.test(attribute(node, 'autocomplete') ?? ''))) hasSignInField = true;
     if (tag === 'script' && /^(?:|module|(?:text|application)\/(?:java|ecma)script)$/i.test(attribute(node, 'type')?.trim() ?? '') &&
         (attribute(node, 'src') || node.childNodes.some(child => 'value' in child && child.value.trim()))) hasExecutableScripts = true;
+    if (!rendered && !staticVisibility && tag === 'style') {
+      const css = node.childNodes.map(child => 'value' in child ? child.value : '').join('');
+      collectVisibilityHints(css, possiblyHidden, tree.mode === 'quirks');
+    }
     if (directoryHome && tag === 'a' && attribute(node, 'href') === '#') {
       const label = textOf(node);
       if (/^(privacy (notice|policy)|terms of (use|service))$/i.test(label)) noticeLabels.add(label);
@@ -194,6 +287,13 @@ export function extractPage(html: string, url: string, rendered = false): Extrac
     // A locale handoff may auto-submit a hidden form before restoring the
     // same document path on another host. Only offer the possible landing
     // to the browser, which must observe that exact URL before capture.
+    if (!rendered && tag === 'body' && /(?:getElementById|querySelector)/.test(html)) {
+      const status = restorePublishedTemplate(node, allowInline, awaiting && ((id, target) => {
+        if (awaiting.size < 32 && !awaiting.has(id)) awaiting.set(id, textOf(target));
+      }));
+      if (status === 'uncertain') needsVisibilityCheck = true;
+      restoredWrites = status === 'restored';
+    }
     if (tag === 'body' && /^document\.forms\[0\]\.submit\(\);?$/.test((attribute(node, 'onload') ?? '').trim())) {
       const [form, ...other] = children(node);
       if (!other.length && form?.tagName === 'form' && attribute(form, 'method')?.toLowerCase() === 'post' &&
@@ -333,6 +433,8 @@ export function extractPage(html: string, url: string, rendered = false): Extrac
       legacyArticles.push(node);
     }
     if (tag === 'div') {
+      if (/^(?:__next|(?:[\w]+[-_])?(?:app|root|mount))$/i.test(attribute(node, 'id') ?? ''))
+        applicationMount = true;
       if (attribute(node, 'id') && !node.childNodes.some(child =>
         'tagName' in child || ('value' in child && child.value.trim())) && node.parentNode && 'tagName' in node.parentNode) {
         const peers = children(node.parentNode);
@@ -344,11 +446,16 @@ export function extractPage(html: string, url: string, rendered = false): Extrac
       const tokens = (attribute(node, 'class') ?? '').split(/\s+/);
       if (attribute(node, 'itemprop')?.split(/\s+/).includes('articleBody') ||
           tokens.some(token => /^(?:blogpost|post)[-_](?:body|content)$/i.test(token))) authoredBodies.push(node);
+      if (tokens.some(token => /^(?:breadcrumbs?|bread-crumbs?)$/i.test(token)) && textOf(node).length < 300)
+        omitted.add(node);
       if (tokens.includes('entry-content') || attribute(node, 'id') === 'main-content') entryContents.push(node);
       if (tokens.includes('details')) contentRoots.push(node);
       // Rich-text widgets can contain only hydration data until the page renders.
       // Select their visible DOM, leaving embedded JSON out of the evidence.
-      if (attribute(node, 'data-module')?.toLowerCase() === 'wysiwyg') richTextWidgets.push(node);
+      if (attribute(node, 'data-module')?.toLowerCase() === 'wysiwyg' ||
+          (tokens.includes('ql-editor') && tokens.includes('rich-text-container') && textOf(node).length >= 200) ||
+          (tokens.includes('rich-text-renderer') && children(node).some(el => el.tagName === 'h1') && textOf(node).length >= 500))
+        richTextWidgets.push(node);
       if ([...tokens, attribute(node, 'id') ?? ''].some(token =>
         /(?:help|article|agreement|policy|document|terms|disclaimer)[-_]?(?:content|text|preview|wrapper)$/i.test(token))) documentMounts.push(node);
     }
@@ -366,12 +473,7 @@ export function extractPage(html: string, url: string, rendered = false): Extrac
       if (resolved && parseWebUrl(resolved.href)) base = resolved.href;
       baseFound = true;
     }
-    if (tag === 'a' && href && !href.startsWith('#') && links.size < 150) {
-      const resolved = URL.parse(href, base);
-      if (resolved && parseWebUrl(resolved.href) && resolved.href !== url) {
-        links.set(resolved.href, textOf(node) || attribute(node, 'aria-label') || resolved.hostname);
-      }
-    }
+    if (tag === 'a') collectLink(node, surroundingLinks);
   });
   const paragraphs: Paragraph[] = [];
   let hasDeferredText = rewritesVisibleText && /terms|privacy|agreement|隐私|协议/i.test(title);
@@ -431,6 +533,12 @@ export function extractPage(html: string, url: string, rendered = false): Extrac
     disclosureRegions.add(panel);
   }
   let root: Node = authored ?? main ?? mount ?? (article && !tabPanels.has(article) ? article : undefined) ?? entry ?? insertedBody ?? policyApp ?? legacyArticle ?? contentRoot ?? richText ?? proseRoot ?? tree;
+  // Independent writes to a section can include both a nested article
+  // and adjacent terms. A single article must not eclipse those siblings.
+  if (restoredWrites && article && root === article && article.parentNode?.nodeName === 'section') {
+    const group = article.parentNode as Element;
+    if (children(group).some(el => el !== article && ['p','div'].includes(el.tagName) && textOf(el))) root = group;
+  }
   const linkedDialogs = noticeDialogs.filter(dialog => noticeLabels.has(dialog.label));
   if (!legalPage && noticeLabels.size === 1 && linkedDialogs.length === 1 && !authored && !linkedPolicyHeading) {
     title = linkedDialogs[0].label;
@@ -448,7 +556,7 @@ export function extractPage(html: string, url: string, rendered = false): Extrac
       // Some notices fill otherwise empty inline spans with plain text after
       // parsing. Accept only complete sequences of unconditional literal writes.
       const write = /document\.getElementById\(\s*(['"])([\w-]+)\1\s*\)\.(?:innerText|textContent)\s*=\s*(['"])([^'"\\\r\n]*)\3\s*;?/g;
-      if (!rendered && code.startsWith('document.getElementById(') && !code.replace(write, '').trim()) {
+      if (allowInline && code.startsWith('document.getElementById(') && !code.replace(write, '').trim()) {
         for (const m of code.matchAll(write)) {
           const span = spans.get(m[2]);
           if (span) span.childNodes = [{nodeName: '#text', value: m[4], parentNode: span}];
@@ -479,13 +587,24 @@ export function extractPage(html: string, url: string, rendered = false): Extrac
   }
   const sectionControls = new Set(disclosureButtons.filter(button =>
     regionLabels.get(attribute(button, 'aria-controls')!)?.split(/\s+/).includes(attribute(button, 'id')!)));
+  // Site-wide menus often precede the actual document and can exhaust the
+  // link cap before even the first appendix. Reserve the cap for prose first.
+  let inChrome = 0;
+  const chrome = new Set(['header', 'footer', 'aside']);
+  function checkVisibility(node: Element) {
+    if (rendered || needsVisibilityCheck) return;
+    const match = possiblyHidden.size && matchesVisibilityHint(node, possiblyHidden, tree.mode === 'quirks');
+    if ((match || visualEffect.test(attribute(node, 'style') ?? '')) &&
+        !disclosureIds.has(attribute(node, 'id') ?? '') && !disclosureRegions.has(node) && textOf(node))
+      needsVisibilityCheck = true;
+  }
   visit(root, node => {
     if ('value' in node && node.nodeName === '#text') parts.push(node.value);
     if (!('tagName' in node)) return;
     if (sectionControls.has(node) && !styledHidden(node) && attribute(node, 'hidden') === undefined &&
         attribute(node, 'aria-hidden') !== 'true') {
       flush();
-      parts.push(textOf(node, true));
+      parts.push(textOf(node, true, checkVisibility));
       flush();
       return false;
     }
@@ -497,6 +616,8 @@ export function extractPage(html: string, url: string, rendered = false): Extrac
     if (!rendered && node.tagName === 'script' && node.parentNode && 'tagName' in node.parentNode &&
         node.parentNode.tagName === 'p' && !attribute(node, 'src') &&
         node.childNodes.some(child => 'value' in child && /\bdocument\.write(?:ln)?\s*\(/.test(child.value))) {
+      // An omitted amount or deadline changes the meaning of the clause.
+      needsVisibilityCheck = true;
       hasDeferredText = true;
     }
     // An inline action can be part of a clause ("open the cookie preferences
@@ -504,18 +625,26 @@ export function extractPage(html: string, url: string, rendered = false): Extrac
     const inlineLabel = node.tagName === 'button' && attribute(node, 'type') === 'button' &&
       node.parentNode && 'tagName' in node.parentNode && node.parentNode.tagName === 'p' &&
       node.parentNode.childNodes.some(child => 'value' in child && child.value.trim().length >= 20);
-    if (omitted.has(node) || (skip.has(node.tagName) && !inlineLabel) || (node.tagName === 'form' && isEntryForm(node)) ||
+    if (node.tagName === 'aside' && isDocumentMenu(node)) return false;
+    if (omitted.has(node) || (skip.has(node.tagName) && !inlineLabel && !proseLabel(node)) || (node.tagName === 'form' && isEntryForm(node)) ||
         (!disclosureRegions.has(node) && (styledHidden(node) || attribute(node, 'hidden') !== undefined || attribute(node, 'aria-hidden') === 'true') &&
           !disclosureIds.has(attribute(node, 'id') ?? ''))) return false;
+    if (chrome.has(node.tagName)) inChrome++;
+    if (!inChrome && node.tagName === 'a') collectLink(node, links);
+    checkVisibility(node);
     if (!rendered && node.tagName === 'p' && attribute(node, 'class')?.split(/\s+/).includes('visually-hidden')) needsVisibilityCheck = true;
     if (!rendered && !visibilityUncertain && attribute(node, 'class') && textOf(node)) visibilityUncertain = true;
     if (tabPanels.has(node)) parentSections.set(node, section);
     if (node.tagName === 'span' && /^x{2,}$/i.test(textOf(node).trim()) &&
         attribute(node, 'class')?.split(/\s+/).some(name => substitutedClasses.has(name))) needsVisibilityCheck = true;
-    if (attribute(node, 'data-cfemail') && /^\[email\s+protected\]$/i.test(textOf(node))) hasDeferredText = true;
+    if (attribute(node, 'data-cfemail') && /^\[email\s+protected\]$/i.test(textOf(node))) {
+      const contact = publishedContact(node);
+      if (contact) { parts.push(contact); return false; }
+      hasDeferredText = true;
+    }
     if (tabTitles.has(node) || /^h[1-6]$/.test(node.tagName)) {
       flush();
-      const heading = textOf(node, true);
+      const heading = textOf(node, true, checkVisibility);
       if (/^\d+(?:\.\d+)+\s+\S/u.test(heading) || /(?:更新|生效|施行|修订)日期\s*[:：为]/u.test(heading)) {
         parts.push(heading);
         flush();
@@ -529,7 +658,12 @@ export function extractPage(html: string, url: string, rendered = false): Extrac
   }, node => {
     if (block.has(node.tagName)) flush();
     if (parentSections.has(node)) section = parentSections.get(node) ?? null;
+    if (chrome.has(node.tagName)) inChrome--;
   });
+  for (const [href, label] of surroundingLinks) {
+    if (links.size >= 150) break;
+    if (!links.has(href)) links.set(href, label);
+  }
   flush();
   if (proseCount) retainUnusedHeading();
   else paragraphs.length = 0;
@@ -564,17 +698,22 @@ export function extractPage(html: string, url: string, rendered = false): Extrac
       }
     }
   }
-  const replacement = sameOriginDocument(replacements);
-  if (!replacement && replacements.some(value => {
+  // A meta refresh and a JS fallback often declare the very same move.
+  // Compare resolved URLs including the query and SPA route. Conflicting
+  // destinations must never resurrect the old document or select a variant.
+  const moves = [...new Set(replacements.map(value => URL.parse(value, base)?.href ?? value))];
+  const replacement = sameOriginDocument(moves);
+  if (!replacement && moves.some(value => {
     const destination = URL.parse(value, base);
     return destination && ['http:', 'https:'].includes(destination.protocol) && destination.origin !== pageUrl.origin;
   })) {
     // An unconditional document move invalidates the old page's clauses.
     // Keep cross-origin script navigation outside the static reader.
-    const destination = replacements.length === 1 ? URL.parse(replacements[0], base) : undefined;
+    const destination = moves.length === 1 ? URL.parse(moves[0]) : undefined;
     return { url, title, links: [], paragraphs: [], movedOffOrigin: true,
       ...(destination && parseWebUrl(destination.href) && { publishedDestination: destination.href }) };
   }
+  if (moves.length > 1) return { url, title, links: [], paragraphs: [], awaitingPublishedProse: true };
   const htmlAlternate = sameOriginDocument(alternates);
   // Some documents ship several editions under identical headings. A script
   // chooses the visible sibling. Never concatenate them while that choice
@@ -606,12 +745,23 @@ export function extractPage(html: string, url: string, rendered = false): Extrac
     if (/^[a-z]{2,3}(?:-[a-z]{2,4})?$/i.test(lang) && dest?.origin === pageUrl.origin &&
         dest.pathname.toLowerCase() === '/' + lang.toLowerCase() + pageUrl.pathname.toLowerCase()) hasLanguageRoutes = true;
   });
+  // Publishers also use an empty #App beside a complete static agreement.
+  // A dedicated document container can hold a table instead of dated prose.
+  const publishedDocument = root === mount && paragraphs.length >= 3 &&
+    /隐私|个人信息|协议|条款|声明|权限|共享|算法|privacy|terms|agreement/iu.test(title) &&
+    paragraphs.some(p => p.text.length >= 35 && /[。！：]|[.!:]($|\s)/u.test(p.text)) &&
+    paragraphs.reduce((sum, p) => sum + p.text.length, 0) >= 200;
+  const separateArticle = (root === main || root === article || root === mount) &&
+    paragraphs.some(p => /隐私|用户协议|条款|声明|privacy|terms|agreement/iu.test(p.section ?? title) &&
+      /[。！？]|[.!?]$/u.test(p.text) && p.text.length >= 6);
   const separatePolicy = root !== policyApp && legalPage &&
     paragraphs.slice(0, 5).some(p => /(?:更新|生效)(?:日期|时间)\s*[:：]/u.test(p.text)) &&
     paragraphs.slice(0, 12).some(p => /本(?:隐私政策|政策|协议)|this (?:privacy policy|agreement)/iu.test(p.text)) &&
     paragraphs.filter(p => p.text.length >= 80).length >= 4;
-  const awaitingPublishedProse = needsVisibilityCheck || (localizedText && offersChinese && !/^zh\b/i.test(language)) ||
-    !!policyApp && !textOf(policyApp).trim() && !separatePolicy ||
+  const shell = applicationMount && hasExecutableScripts && paragraphs.length <= 3 &&
+    paragraphs.every(p => p.text.length <= 50 && !/[。！？]|[.!?]$/u.test(p.text.replace(/[.…]{2,}$/, '')));
+  const awaitingPublishedProse = shell || needsVisibilityCheck || (localizedText && offersChinese && !/^zh\b/i.test(language)) ||
+    !!policyApp && !textOf(policyApp).trim() && !separatePolicy && !publishedDocument && !separateArticle ||
     hasSerializedParagraphs && /terms|privacy|agreement|隐私|协议/i.test(title) &&
     !paragraphs.some(paragraph => paragraph.text.length >= 140);
   if (awaitingPublishedProse && published?.document) {
@@ -628,6 +778,7 @@ export function extractPage(html: string, url: string, rendered = false): Extrac
       contentSignals: { emptyContentRoot, titleOnly, hasExecutableScripts, visibilityUncertain },
     }), ...(hasDeferredText ? { hasDeferredText: true } : {}),
     ...(rewritesVisibleText && legalPage ? { rewritesVisibleText: true } : {}),
+    ...(hasSignInField ? { hasSignInField: true } : {}),
     ...(hasUrlSelectedPanels ? { hasUrlSelectedPanels: true } : {}),
     ...(hasLanguageRoutes ? { hasLanguageRoutes: true as const } : {}),
     ...(awaitingPublishedProse ? { awaitingPublishedProse: true } : {}),

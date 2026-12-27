@@ -1,0 +1,496 @@
+{
+  "node": "v24.14.0",
+  "flags": [
+    "--live",
+    "--policy-dns"
+  ],
+  "frozen": {
+    "evaluate-independent.mjs": "95336ba61227b6f340b22d1e8ae761d7347bba012debe461f8b012de7ba1270d",
+    "../tests/reader-independent/cases.json": "b4643b0ecb0861f15034ec354908ec9bd2390add83f5095a946765f5fc2e5802"
+  },
+  "summary": {
+    "exact": {
+      "total": 12,
+      "pass": 12,
+      "fail": 0,
+      "reader_error": 0,
+      "unverified": 0,
+      "fetch_failed": 0
+    },
+    "reject": {
+      "total": 18,
+      "pass": 18,
+      "fail": 0,
+      "reader_error": 0,
+      "unverified": 0,
+      "fetch_failed": 0
+    },
+    "policy": {
+      "total": 14,
+      "pass": 6,
+      "fail": 0,
+      "reader_error": 0,
+      "unverified": 2,
+      "fetch_failed": 6
+    },
+    "login": {
+      "total": 8,
+      "pass": 3,
+      "fail": 0,
+      "reader_error": 0,
+      "unverified": 2,
+      "fetch_failed": 3
+    },
+    "other": {
+      "total": 6,
+      "pass": 4,
+      "fail": 0,
+      "reader_error": 0,
+      "unverified": 2,
+      "fetch_failed": 0
+    }
+  },
+  "rows": [
+    {
+      "id": "notice-short",
+      "kind": "exact",
+      "status": "pass",
+      "nonempty": true,
+      "renderRequested": false
+    },
+    {
+      "id": "license-noise",
+      "kind": "exact",
+      "status": "pass",
+      "nonempty": true,
+      "renderRequested": false
+    },
+    {
+      "id": "availability",
+      "kind": "exact",
+      "status": "pass",
+      "nonempty": true,
+      "renderRequested": false
+    },
+    {
+      "id": "consent",
+      "kind": "exact",
+      "status": "pass",
+      "nonempty": true,
+      "renderRequested": false
+    },
+    {
+      "id": "conditional",
+      "kind": "exact",
+      "status": "pass",
+      "nonempty": true,
+      "renderRequested": false
+    },
+    {
+      "id": "scope",
+      "kind": "exact",
+      "status": "pass",
+      "nonempty": true,
+      "renderRequested": false
+    },
+    {
+      "id": "zh-hant",
+      "kind": "exact",
+      "status": "pass",
+      "nonempty": true,
+      "renderRequested": false
+    },
+    {
+      "id": "report",
+      "kind": "exact",
+      "status": "pass",
+      "nonempty": true,
+      "renderRequested": false
+    },
+    {
+      "id": "unicode",
+      "kind": "exact",
+      "status": "pass",
+      "nonempty": true,
+      "renderRequested": false
+    },
+    {
+      "id": "hidden-attr",
+      "kind": "exact",
+      "status": "pass",
+      "nonempty": true,
+      "renderRequested": false
+    },
+    {
+      "id": "partner",
+      "kind": "exact",
+      "status": "pass",
+      "nonempty": true,
+      "renderRequested": false
+    },
+    {
+      "id": "contact",
+      "kind": "exact",
+      "status": "pass",
+      "nonempty": true,
+      "renderRequested": false
+    },
+    {
+      "id": "auth-zh",
+      "kind": "reject",
+      "reason": "TEXT_UNAVAILABLE",
+      "status": "pass",
+      "nonempty": false,
+      "renderRequested": true
+    },
+    {
+      "id": "auth-en",
+      "kind": "reject",
+      "reason": "TEXT_UNAVAILABLE",
+      "status": "pass",
+      "nonempty": false,
+      "renderRequested": true
+    },
+    {
+      "id": "auth-sso",
+      "kind": "reject",
+      "reason": "TEXT_UNAVAILABLE",
+      "status": "pass",
+      "nonempty": false,
+      "renderRequested": true
+    },
+    {
+      "id": "auth-needed",
+      "kind": "reject",
+      "reason": "TEXT_UNAVAILABLE",
+      "status": "pass",
+      "nonempty": false,
+      "renderRequested": true
+    },
+    {
+      "id": "verify-robot",
+      "kind": "reject",
+      "reason": "TEXT_UNAVAILABLE",
+      "status": "pass",
+      "nonempty": false,
+      "renderRequested": true
+    },
+    {
+      "id": "verify-block",
+      "kind": "reject",
+      "reason": "TEXT_UNAVAILABLE",
+      "status": "pass",
+      "nonempty": false,
+      "renderRequested": true
+    },
+    {
+      "id": "verify-wait",
+      "kind": "reject",
+      "reason": "TEXT_UNAVAILABLE",
+      "status": "pass",
+      "nonempty": false,
+      "renderRequested": true
+    },
+    {
+      "id": "service-http",
+      "kind": "reject",
+      "reason": "TEXT_UNAVAILABLE",
+      "status": "pass",
+      "nonempty": false,
+      "renderRequested": true
+    },
+    {
+      "id": "service-retry",
+      "kind": "reject",
+      "reason": "TEXT_UNAVAILABLE",
+      "status": "pass",
+      "nonempty": false,
+      "renderRequested": true
+    },
+    {
+      "id": "service-expired",
+      "kind": "reject",
+      "reason": "TEXT_UNAVAILABLE",
+      "status": "pass",
+      "nonempty": false,
+      "renderRequested": true
+    },
+    {
+      "id": "service-404",
+      "kind": "reject",
+      "reason": "TEXT_UNAVAILABLE",
+      "status": "pass",
+      "nonempty": false,
+      "renderRequested": true
+    },
+    {
+      "id": "shell-aria",
+      "kind": "reject",
+      "reason": "TEXT_UNAVAILABLE",
+      "status": "pass",
+      "nonempty": false,
+      "renderRequested": true
+    },
+    {
+      "id": "shell-noscript",
+      "kind": "reject",
+      "reason": "TEXT_UNAVAILABLE",
+      "status": "pass",
+      "nonempty": false,
+      "renderRequested": true
+    },
+    {
+      "id": "shell-overlay",
+      "kind": "reject",
+      "reason": "TEXT_UNAVAILABLE",
+      "status": "pass",
+      "nonempty": false,
+      "renderRequested": true
+    },
+    {
+      "id": "shell-spinner",
+      "kind": "reject",
+      "reason": "TEXT_UNAVAILABLE",
+      "status": "pass",
+      "nonempty": false,
+      "renderRequested": true
+    },
+    {
+      "id": "links-index",
+      "kind": "reject",
+      "reason": "TEXT_UNAVAILABLE",
+      "status": "pass",
+      "nonempty": false,
+      "renderRequested": true
+    },
+    {
+      "id": "links-entry",
+      "kind": "reject",
+      "reason": "TEXT_UNAVAILABLE",
+      "status": "pass",
+      "nonempty": false,
+      "renderRequested": true
+    },
+    {
+      "id": "links-list",
+      "kind": "reject",
+      "reason": "TEXT_UNAVAILABLE",
+      "status": "pass",
+      "nonempty": false,
+      "renderRequested": true
+    },
+    {
+      "id": "https://www.python.org/privacy/",
+      "kind": "policy",
+      "status": "fetch_failed",
+      "reason": "BLOCKED_URL"
+    },
+    {
+      "id": "https://signal.org/legal/",
+      "kind": "policy",
+      "status": "fetch_failed",
+      "reason": "FETCH_FAILED"
+    },
+    {
+      "id": "https://telegram.org/privacy",
+      "kind": "policy",
+      "inputHash": "6a8683f9ac1c7a0191ac5536b9e8880c4529648f2494fbf0f855f87e18dc2244",
+      "status": "pass",
+      "nonempty": true,
+      "renderRequested": false,
+      "hits": 3
+    },
+    {
+      "id": "https://wordpress.org/about/privacy/",
+      "kind": "policy",
+      "inputHash": "a3b8d8fc8b90921350f8aa94258228cd40402df4fe8bcf9b3c35559e67743009",
+      "status": "pass",
+      "nonempty": true,
+      "renderRequested": false,
+      "hits": 3
+    },
+    {
+      "id": "https://proton.me/legal/privacy",
+      "kind": "policy",
+      "status": "fetch_failed",
+      "reason": "FETCH_FAILED"
+    },
+    {
+      "id": "https://www.postgresql.org/about/privacypolicy/",
+      "kind": "policy",
+      "inputHash": "4675e87cd8419e1d009e552540da46390f91e5359d952bf5b4e6d34b08803079",
+      "status": "pass",
+      "nonempty": true,
+      "renderRequested": false,
+      "hits": 3
+    },
+    {
+      "id": "https://www.debian.org/legal/privacy",
+      "kind": "policy",
+      "inputHash": "b25955c0bbd549cdf3ab9e89f4319132fba99a41ed8a0c5473337e3f4d01a36a",
+      "status": "pass",
+      "nonempty": true,
+      "renderRequested": false,
+      "hits": 3
+    },
+    {
+      "id": "https://www.eclipse.org/legal/privacy.php",
+      "kind": "policy",
+      "inputHash": "888d9f658ba273716f4f6e9050aed9bbd0b2d650ce06a5627b385785f800c9b7",
+      "status": "pass",
+      "nonempty": true,
+      "renderRequested": false,
+      "hits": 3
+    },
+    {
+      "id": "https://www.shopify.com/legal/terms",
+      "kind": "policy",
+      "inputHash": "b191d71a6ca6d2bd512ba8d8a54fb36252912faad3b035084cd29200332fd347",
+      "status": "pass",
+      "nonempty": true,
+      "renderRequested": false,
+      "hits": 3
+    },
+    {
+      "id": "https://www.postman.com/legal/terms/",
+      "kind": "policy",
+      "inputHash": "7eced512f540808aa4fa68a67047238c62178d2dcee9854b19520b18aa1e28fd",
+      "status": "unverified",
+      "reason": "insufficient_source_evidence"
+    },
+    {
+      "id": "https://www.xiaohongshu.com/protocols/privacy",
+      "kind": "policy",
+      "inputHash": "90b1611d820b18e85fd27ad8619752a32be973e471056d1a3e89aeca7b58e6cb",
+      "status": "unverified",
+      "reason": "insufficient_source_evidence"
+    },
+    {
+      "id": "https://pypi.org/account/login/",
+      "kind": "login",
+      "inputHash": "259db8cfb4e30fbbe96f14d95a571fee93590492d0d4cadfdc88b6df6b4d5f6d",
+      "reason": "TEXT_UNAVAILABLE",
+      "status": "pass",
+      "nonempty": false,
+      "renderRequested": true
+    },
+    {
+      "id": "https://gitlab.com/users/sign_in",
+      "kind": "login",
+      "status": "fetch_failed",
+      "reason": "ACCESS_DENIED"
+    },
+    {
+      "id": "https://codeberg.org/user/login",
+      "kind": "login",
+      "inputHash": "fb57baf5bd43bd4394456cfe3b51a2f1334d6aae1492a0babc1d0f49a30b0cbc",
+      "reason": "TEXT_UNAVAILABLE",
+      "status": "pass",
+      "nonempty": false,
+      "renderRequested": true
+    },
+    {
+      "id": "https://gitee.com/login",
+      "kind": "login",
+      "inputHash": "178d6c7411dea9105573434e2883419e47804004b9c6178a5e259faf58fab820",
+      "reason": "TEXT_UNAVAILABLE",
+      "status": "pass",
+      "nonempty": false,
+      "renderRequested": true
+    },
+    {
+      "id": "https://stackoverflow.com/users/login",
+      "kind": "login",
+      "status": "fetch_failed",
+      "reason": "ACCESS_DENIED"
+    },
+    {
+      "id": "https://account.jetbrains.com/login",
+      "kind": "login",
+      "inputHash": "f2f8a9264c27e8f9267fb304f3a0c733f9ff4305567ea2fd9149895e8e6712db",
+      "status": "unverified",
+      "reason": "insufficient_source_evidence"
+    },
+    {
+      "id": "https://www.kaggle.com/account/login",
+      "kind": "login",
+      "inputHash": "92b7f991fca518b0f39434c5097b2a58601edd6eec6f6f35625cff0b3c075c35",
+      "status": "unverified",
+      "reason": "insufficient_source_evidence"
+    },
+    {
+      "id": "https://www.flickr.com/signin",
+      "kind": "login",
+      "status": "fetch_failed",
+      "reason": "FETCH_FAILED"
+    },
+    {
+      "id": "https://www.iana.org/help/example-domains",
+      "kind": "other",
+      "inputHash": "f246a3bf2c5ec26b342f4c1b8a220d42321cef8b981210a660bb33dd32626d4f",
+      "status": "unverified",
+      "reason": "insufficient_source_evidence"
+    },
+    {
+      "id": "https://httpbin.org/html",
+      "kind": "other",
+      "inputHash": "3f324f9914742e62cf082861ba03b207282dba781c3349bee9d7c1b5ef8e0bfe",
+      "status": "unverified",
+      "reason": "insufficient_source_evidence"
+    },
+    {
+      "id": "https://go.dev/doc/",
+      "kind": "other",
+      "inputHash": "63b6d9acdfd3759cbd0ed7547f1c44fd62a5aeb8fd70ad9cf7ea0c70c1d0a509",
+      "status": "pass",
+      "nonempty": true,
+      "renderRequested": false,
+      "hits": 3
+    },
+    {
+      "id": "https://vuejs.org/guide/introduction.html",
+      "kind": "other",
+      "inputHash": "2d980ebdac5847ee07b0d94368762a3e6894ce677e05ed5c1cffc3d284b2cbe6",
+      "status": "pass",
+      "nonempty": true,
+      "renderRequested": false,
+      "hits": 3
+    },
+    {
+      "id": "https://www.sqlite.org/about.html",
+      "kind": "other",
+      "inputHash": "4b99169565af75a3e637a2cba19c1a3f59ab770444239931c969f94ab218357e",
+      "status": "pass",
+      "nonempty": true,
+      "renderRequested": false,
+      "hits": 3
+    },
+    {
+      "id": "https://www.freebsd.org/about/",
+      "kind": "other",
+      "inputHash": "6b3cf485ae378bdbd3c33b1cf1f1447b58eacd487b6d4ea3e997b61cb632c545",
+      "status": "pass",
+      "nonempty": true,
+      "renderRequested": false,
+      "hits": 3
+    },
+    {
+      "id": "https://www.wps.cn/privacy/privacyprotect/",
+      "kind": "policy",
+      "status": "fetch_failed",
+      "reason": "BLOCKED_URL"
+    },
+    {
+      "id": "https://www.snap.com/en-US/privacy/privacy-policy",
+      "kind": "policy",
+      "status": "fetch_failed",
+      "reason": "BLOCKED_URL"
+    },
+    {
+      "id": "https://www.line.me/zh-hant/terms/policy/",
+      "kind": "policy",
+      "status": "fetch_failed",
+      "reason": "FETCH_FAILED"
+    }
+  ]
+}

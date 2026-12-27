@@ -11,6 +11,7 @@ export interface Candidate {
 export interface Material {
   document: DocumentSnapshot;
   candidates: Candidate[];
+  candidatesOmitted?: number;
 }
 
 export type ReadResult =
@@ -26,9 +27,12 @@ export interface AnalysisInput {
   history: Array<{ question: string; answer: AnswerResponse }>;
   knownMaterials: Material[];
   seedResults: ReadResult[];
+  historyOmitted?: number;
+  relatedFailures?: Extract<ReadResult, {ok: false}>[];
 }
 
 export interface AnalysisTools {
+  resolveById?: boolean;
   signal: AbortSignal;
   readRelated(candidateIds: string[]): Promise<RelatedResult[]>;
 }

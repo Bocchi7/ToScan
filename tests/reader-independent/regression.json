@@ -1,0 +1,256 @@
+{
+  "node": "v24.14.0",
+  "flags": [],
+  "frozen": {
+    "evaluate-independent.mjs": "95336ba61227b6f340b22d1e8ae761d7347bba012debe461f8b012de7ba1270d",
+    "../tests/reader-independent/cases.json": "b4643b0ecb0861f15034ec354908ec9bd2390add83f5095a946765f5fc2e5802"
+  },
+  "summary": {
+    "exact": {
+      "total": 12,
+      "pass": 12,
+      "fail": 0,
+      "reader_error": 0,
+      "unverified": 0,
+      "fetch_failed": 0
+    },
+    "reject": {
+      "total": 18,
+      "pass": 18,
+      "fail": 0,
+      "reader_error": 0,
+      "unverified": 0,
+      "fetch_failed": 0
+    }
+  },
+  "rows": [
+    {
+      "id": "notice-short",
+      "kind": "exact",
+      "status": "pass",
+      "nonempty": true,
+      "renderRequested": false
+    },
+    {
+      "id": "license-noise",
+      "kind": "exact",
+      "status": "pass",
+      "nonempty": true,
+      "renderRequested": false
+    },
+    {
+      "id": "availability",
+      "kind": "exact",
+      "status": "pass",
+      "nonempty": true,
+      "renderRequested": false
+    },
+    {
+      "id": "consent",
+      "kind": "exact",
+      "status": "pass",
+      "nonempty": true,
+      "renderRequested": false
+    },
+    {
+      "id": "conditional",
+      "kind": "exact",
+      "status": "pass",
+      "nonempty": true,
+      "renderRequested": false
+    },
+    {
+      "id": "scope",
+      "kind": "exact",
+      "status": "pass",
+      "nonempty": true,
+      "renderRequested": false
+    },
+    {
+      "id": "zh-hant",
+      "kind": "exact",
+      "status": "pass",
+      "nonempty": true,
+      "renderRequested": false
+    },
+    {
+      "id": "report",
+      "kind": "exact",
+      "status": "pass",
+      "nonempty": true,
+      "renderRequested": false
+    },
+    {
+      "id": "unicode",
+      "kind": "exact",
+      "status": "pass",
+      "nonempty": true,
+      "renderRequested": false
+    },
+    {
+      "id": "hidden-attr",
+      "kind": "exact",
+      "status": "pass",
+      "nonempty": true,
+      "renderRequested": false
+    },
+    {
+      "id": "partner",
+      "kind": "exact",
+      "status": "pass",
+      "nonempty": true,
+      "renderRequested": false
+    },
+    {
+      "id": "contact",
+      "kind": "exact",
+      "status": "pass",
+      "nonempty": true,
+      "renderRequested": false
+    },
+    {
+      "id": "auth-zh",
+      "kind": "reject",
+      "reason": "TEXT_UNAVAILABLE",
+      "status": "pass",
+      "nonempty": false,
+      "renderRequested": true
+    },
+    {
+      "id": "auth-en",
+      "kind": "reject",
+      "reason": "TEXT_UNAVAILABLE",
+      "status": "pass",
+      "nonempty": false,
+      "renderRequested": true
+    },
+    {
+      "id": "auth-sso",
+      "kind": "reject",
+      "reason": "TEXT_UNAVAILABLE",
+      "status": "pass",
+      "nonempty": false,
+      "renderRequested": true
+    },
+    {
+      "id": "auth-needed",
+      "kind": "reject",
+      "reason": "TEXT_UNAVAILABLE",
+      "status": "pass",
+      "nonempty": false,
+      "renderRequested": true
+    },
+    {
+      "id": "verify-robot",
+      "kind": "reject",
+      "reason": "TEXT_UNAVAILABLE",
+      "status": "pass",
+      "nonempty": false,
+      "renderRequested": true
+    },
+    {
+      "id": "verify-block",
+      "kind": "reject",
+      "reason": "TEXT_UNAVAILABLE",
+      "status": "pass",
+      "nonempty": false,
+      "renderRequested": true
+    },
+    {
+      "id": "verify-wait",
+      "kind": "reject",
+      "reason": "TEXT_UNAVAILABLE",
+      "status": "pass",
+      "nonempty": false,
+      "renderRequested": true
+    },
+    {
+      "id": "service-http",
+      "kind": "reject",
+      "reason": "TEXT_UNAVAILABLE",
+      "status": "pass",
+      "nonempty": false,
+      "renderRequested": true
+    },
+    {
+      "id": "service-retry",
+      "kind": "reject",
+      "reason": "TEXT_UNAVAILABLE",
+      "status": "pass",
+      "nonempty": false,
+      "renderRequested": true
+    },
+    {
+      "id": "service-expired",
+      "kind": "reject",
+      "reason": "TEXT_UNAVAILABLE",
+      "status": "pass",
+      "nonempty": false,
+      "renderRequested": true
+    },
+    {
+      "id": "service-404",
+      "kind": "reject",
+      "reason": "TEXT_UNAVAILABLE",
+      "status": "pass",
+      "nonempty": false,
+      "renderRequested": true
+    },
+    {
+      "id": "shell-aria",
+      "kind": "reject",
+      "reason": "TEXT_UNAVAILABLE",
+      "status": "pass",
+      "nonempty": false,
+      "renderRequested": true
+    },
+    {
+      "id": "shell-noscript",
+      "kind": "reject",
+      "reason": "TEXT_UNAVAILABLE",
+      "status": "pass",
+      "nonempty": false,
+      "renderRequested": true
+    },
+    {
+      "id": "shell-overlay",
+      "kind": "reject",
+      "reason": "TEXT_UNAVAILABLE",
+      "status": "pass",
+      "nonempty": false,
+      "renderRequested": true
+    },
+    {
+      "id": "shell-spinner",
+      "kind": "reject",
+      "reason": "TEXT_UNAVAILABLE",
+      "status": "pass",
+      "nonempty": false,
+      "renderRequested": true
+    },
+    {
+      "id": "links-index",
+      "kind": "reject",
+      "reason": "TEXT_UNAVAILABLE",
+      "status": "pass",
+      "nonempty": false,
+      "renderRequested": true
+    },
+    {
+      "id": "links-entry",
+      "kind": "reject",
+      "reason": "TEXT_UNAVAILABLE",
+      "status": "pass",
+      "nonempty": false,
+      "renderRequested": true
+    },
+    {
+      "id": "links-list",
+      "kind": "reject",
+      "reason": "TEXT_UNAVAILABLE",
+      "status": "pass",
+      "nonempty": false,
+      "renderRequested": true
+    }
+  ]
+}

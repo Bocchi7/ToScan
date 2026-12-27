@@ -4,60 +4,13 @@ import { chromium } from 'playwright';
 import config from '../../config/default.json' with { type: 'json' };
 import { extractPage, type ExtractedPage } from './extract.ts';
 import { ReadError, readPublicResource, type WebResource } from './public-web.ts';
+import { assessBody, hasBody } from './document-body.ts';
+export { assessBody, hasBody, type BodyAssessment } from './document-body.ts';
 
 const limits = config.limits;
 const allowedTypes = new Set(['script', 'stylesheet', 'xhr', 'fetch']);
 const policy = "sandbox allow-scripts allow-same-origin; default-src 'none'; script-src https: http: 'unsafe-inline'; " +
   "connect-src https: http:; style-src https: http: 'unsafe-inline'; form-action 'none'; frame-src 'none'; worker-src 'none'";
-
-function hasExtractedProse(page: ExtractedPage) {
-  if (page.awaitingPublishedProse) return false;
-  if (page.paragraphs.length === 1 &&
-      /^(?:正文|文本|内容|页面|数据)加载失败[，,。 ]*(?:请刷新(?:页面)?(?:后)?重试|请稍后重试)[。！!]?$/u.test(page.paragraphs[0].text.trim())) return false;
-  if (page.paragraphs.length <= 4 && page.paragraphs.some(p => /正在.{0,10}加载/u.test(p.text)) &&
-      page.paragraphs.every(p => /^(?:正在.{0,10}加载|请稍(?:后|候)|放松一下吧)[\s~～…。.！!]*$/u.test(p.text.trim()))) return false;
-  const shortStatus = /^(?:(?:啊[，, ]*)?发生了一个错误[，, ]*(?:我们会尽快修复该问题|请稍后再试)[！!。]?|(?:对不起[，, ]*)?连接需要一些时间[。…]*|(?:already (?:a subscriber|a member|registered)\?\s*)?sign in|log in)$/iu;
-  if (page.paragraphs.length <= 2 && shortStatus.test(page.paragraphs.map(p => p.text.trim()).join(' '))) return false;
-  if (page.paragraphs.length === 1 && /^(?:we|this (?:site|website)) (?:use|uses) cookies\b/i.test(page.paragraphs[0].text) &&
-      /learn more about our (?:privacy|cookie) policy\s*[.!]?$/i.test(page.paragraphs[0].text.trim()) &&
-      page.links.some(link => /(?:privacy|cookie) policy/i.test(link.label))) return false;
-  if (page.links.length >= 2) {
-    const labels = new Set(page.links.map(link => link.label.trim()));
-    const chrome = /^(?:©\s|(?:sign in|log in|登录|登入)$)/iu;
-    if (page.paragraphs.every(p => !p.section && (labels.has(p.text.trim()) || chrome.test(p.text.trim())))) return false;
-  }
-  const networkNotice = /^(?:当前)?网络(?:异常|错误|出现了?(?:一些)?问题)[，,。 ]*(?:请稍后(?:再试|重试))?[。.!！]?$/u;
-  if (page.paragraphs.length === 1 && networkNotice.test(page.paragraphs[0].text.trim())) return false;
-  if (page.paragraphs.every(p => /^(?:下载|下載|download)$/iu.test(p.text.trim()))) return false;
-  if (page.paragraphs.length === 1 && /^(?:选择版本|select (?:a )?version)\s*[:：]?$/iu.test(page.paragraphs[0].text.trim())) return false;
-  const shortError = /^(?:(?:很抱歉|对不起)[！!，, ]*)?(?:您(?:浏览|访问)的)?(?:网页|页面)(?:不存在|已删除)|^(?:404\s*[-:：]?\s*)?page not found\b/iu;
-  if (page.paragraphs.length <= 6 && page.paragraphs.every(p => p.text.length < 100) &&
-      [page.title, ...page.paragraphs.map(p => p.text)].some(text => shortError.test(text))) return false;
-  return page.paragraphs.some(p => !/^(?:loading[. …]*|(?:页面)?加载中[。.… ]*|please enable javascript.*)$/iu.test(p.text.trim()));
-}
-
-export interface BodyAssessment {
-  state: 'readable' | 'needs-render' | 'unavailable';
-  reason: 'PROSE_FOUND' | 'EMPTY_CONTENT_ROOT' | 'TITLE_PLACEHOLDER' | 'AWAITING_PROSE' | 'NO_PROSE' | 'DEFERRED_CONTENT';
-  hasProse: boolean;
-}
-
-/** A static suspicion asks for confirmation; a rendered placeholder is not prose. */
-export function assessBody(page: ExtractedPage, rendered = false): BodyAssessment {
-  const signals = page.contentSignals;
-  let reason: BodyAssessment['reason'] | undefined;
-  if (signals?.emptyContentRoot && signals.hasExecutableScripts) reason = 'EMPTY_CONTENT_ROOT';
-  else if (signals?.titleOnly && (signals.hasExecutableScripts || signals.visibilityUncertain || rendered)) reason = 'TITLE_PLACEHOLDER';
-  else if (page.awaitingPublishedProse) reason = 'AWAITING_PROSE';
-  else if (!hasExtractedProse(page)) reason = 'NO_PROSE';
-  if (reason) return { state: rendered ? 'unavailable' : 'needs-render', reason, hasProse: false };
-  if (page.hasDeferredText || (!rendered && page.hasUrlSelectedPanels)) {
-    return { state: 'needs-render', reason: 'DEFERRED_CONTENT', hasProse: true };
-  }
-  return { state: 'readable', reason: 'PROSE_FOUND', hasProse: true };
-}
-
-export function hasBody(page: ExtractedPage) { return assessBody(page).hasProse; }
 
 export async function renderPage(initial: WebResource, parent: AbortSignal, read = readPublicResource): Promise<ExtractedPage> {
   const signal = AbortSignal.any([parent, AbortSignal.timeout(limits.documentFetchTimeoutMs)]);
@@ -82,7 +35,9 @@ export async function renderPage(initial: WebResource, parent: AbortSignal, read
     const initialUrl = new URL(initial.url);
     initialUrl.hash = '';
     let source = initial.url;
-    let initialPage = extractPage(initial.body.toString('utf8'), source);
+    // Keep these original target values local to this render attempt.
+    let awaiting = new Map<string, string>();
+    let initialPage = extractPage(initial.body.toString('utf8'), source, false, initial.renderHeaders, awaiting);
     let shell = !hasBody(initialPage);
     let inlineRewrite = initialPage.rewritesVisibleText && initialPage.paragraphs.some(p => p.text.length >= 100);
     let beforeRewrite = inlineRewrite ? initialPage.paragraphs.map(p => p.text).join('\n') : undefined;
@@ -168,7 +123,8 @@ export async function renderPage(initial: WebResource, parent: AbortSignal, read
           remaining -= moved.body.length;
           if (remaining >= 0 && moved.url === target && /^text\/html\b/i.test(moved.contentType)) {
             const charset = moved.contentType.match(/charset=["']?([\w-]+)/i)?.[1];
-            const doc = extractPage(new TextDecoder(charset).decode(moved.body), moved.url);
+            const nextTargets = new Map<string, string>();
+            const doc = extractPage(new TextDecoder(charset).decode(moved.body), moved.url, false, moved.renderHeaders, nextTargets);
             if (doc.replacement && !doc.movedOffOrigin && !new URL(doc.replacement).hash &&
                 new URL(doc.replacement).origin === initialUrl.origin) {
               documentMove = doc.replacement;
@@ -181,6 +137,7 @@ export async function renderPage(initial: WebResource, parent: AbortSignal, read
               // isolated context. Both navigations share its time and resource limits.
               source = target;
               initialPage = doc;
+              awaiting = nextTargets;
               shell = true;
               inlineRewrite = false;
               beforeRewrite = undefined;
@@ -210,6 +167,13 @@ export async function renderPage(initial: WebResource, parent: AbortSignal, read
       const html = await page.evaluate(max => {
         const root = document.documentElement;
         if (root.outerHTML.length > max) return null;
+        // A hidden root is often waiting for a language or edition switch.
+        const invisible = (el: Element) => {
+          const style = getComputedStyle(el);
+          return style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse' ||
+            style.opacity === '0' || style.contentVisibility === 'hidden';
+        };
+        if (!document.body || invisible(root) || invisible(document.body)) return '';
         const copy = root.cloneNode(true) as HTMLElement;
         const nodes = root.querySelectorAll('body *');
         const copies = copy.querySelectorAll('body *');
@@ -221,7 +185,10 @@ export async function renderPage(initial: WebResource, parent: AbortSignal, read
         for (let i = 0; i < nodes.length; i++) {
           const node = nodes[i];
           if ((node.childElementCount || node.textContent?.trim()) && !node.matches('script,style,template') && !controlled.has(node.id) &&
-              !regionAncestors.has(node) && getComputedStyle(node).display === 'none') copies[i].setAttribute('hidden', '');
+              !regionAncestors.has(node)) {
+            if (invisible(node))
+              copies[i].setAttribute('hidden', '');
+          }
         }
         return copy.outerHTML;
       }, limits.maxResponseBytes).catch(error => {
@@ -230,7 +197,7 @@ export async function renderPage(initial: WebResource, parent: AbortSignal, read
       });
       if (documentMove || proposedSource) continue;
       if (html === null || Buffer.byteLength(html) > limits.maxResponseBytes) throw new ReadError('TEXT_UNAVAILABLE');
-      const result = extractPage(html, source, true);
+      const result = extractPage(html, source, true, undefined, awaiting);
       const assessment = assessBody(result, true);
       if (assessment.reason !== lastAssessment) {
         trace('material.assessment', { url: safeUrl(source), stage: 'rendered', ...assessment, paragraphCount: result.paragraphs.length });
@@ -240,7 +207,8 @@ export async function renderPage(initial: WebResource, parent: AbortSignal, read
       const footerOnly = shell && result.paragraphs.some(p => /©|版权所有/u.test(p.text)) &&
         result.paragraphs.every(p => /©|版权所有/u.test(p.text) || /^(?:获取数据失败|network error)[！!.。]?$/iu.test(p.text.trim()) ||
           !/[。！？]|[.!?](?:\s|$)/u.test(p.text));
-      const stillMounting = footerOnly || initialPage.awaitingPublishedProse && result.paragraphs.every(p => p.text.length < 40);
+      const stillMounting = footerOnly || initialPage.awaitingPublishedProse &&
+        result.paragraphs.every(p => p.text.length < 40 && !/[。！？]|[.!?]$/u.test(p.text));
       let switchedPanel = true;
       if (initialParagraphs) {
         const current = compact(result.paragraphs.map(p => p.text).join(''));
@@ -268,8 +236,9 @@ export async function renderPage(initial: WebResource, parent: AbortSignal, read
         if (remaining >= 0 && new URL(frame.url).origin === initialUrl.origin &&
             /^text\/html(?:\s*;|$)/i.test(frame.contentType)) {
           const charset = frame.contentType.match(/charset=["']?([\w-]+)/i)?.[1];
-          const document = extractPage(new TextDecoder(charset).decode(frame.body), frame.url);
-          if (hasBody(document) && !document.hasDeferredText) return document;
+          const document = extractPage(new TextDecoder(charset).decode(frame.body), frame.url, false, frame.renderHeaders);
+          if (hasBody(document) && !document.hasDeferredText && !document.hasUrlSelectedPanels &&
+              !document.replacement && !document.movedOffOrigin) return document;
         }
       }
       await delay(150, undefined, { signal });

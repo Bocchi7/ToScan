@@ -2,9 +2,13 @@ import { trace, safeUrl } from '../diagnostics.ts';
 import config from '../../config/default.json' with { type: 'json' };
 import { extractPage, type ExtractedPage } from './extract.ts';
 import { ReadError, readPublicResource, resolvePublicTargets, type WebResource } from './public-web.ts';
-import { assessBody, hasBody, renderPage } from './render-page.ts';
+import { assessBody, hasBody } from './document-body.ts';
+import { renderPage } from './render-page.ts';
 import { readBilibiliPolicy } from './bilibili-policy.ts';
 import { readTencentRule } from './tencent-rule.ts';
+import { readMusicPolicy } from './music-policy.ts';
+import { readJingtongPolicy } from './jingtong-policy.ts';
+import { readMujiPolicy } from './muji-policy.ts';
 import { readNetdiskPolicy } from './netdisk-policy.ts';
 import { createHash } from 'node:crypto';
 import verifiedCopies from '../../config/verified-policy-copies.json' with { type: 'json' };
@@ -23,7 +27,27 @@ function decode(resource: WebResource) {
   catch { return new TextDecoder().decode(resource.body); }
 }
 
-export function createPageReader(read = readPublicResource): PageReader {
+// Some agreement directories publish their default tab as a JSON array.
+// Only classify a matching tab consisting entirely of named policy links.
+// Never evaluate its script or present the directory as agreement text.
+function isPublishedIndex(html: string, page: ExtractedPage) {
+  if (page.paragraphs.length || page.replacement || page.movedOffOrigin || !html.includes('window.fdConfig')) return false;
+  const assignment = /<script(?:\s+type=["']text\/javascript["'])?\s*>\s*window\.fdConfig\s*=\s*(\[[^\r\n]+\]);/i.exec(html);
+  if (!assignment) return false;
+  try {
+    const tabs = JSON.parse(assignment[1]);
+    if (!Array.isArray(tabs)) return false;
+    const defaults = tabs.filter(tab => tab?.default === true);
+    const tab = defaults[0];
+    if (defaults.length !== 1 || tab.title !== page.title || typeof tab.content !== 'string') return false;
+    const index = extractPage(tab.content, page.url);
+    const labels = new Set(index.links.map(link => link.label));
+    return labels.size >= 2 && index.paragraphs.length === labels.size &&
+      index.paragraphs.every(p => labels.has(p.text) && /协议|条款|隐私|agreement|terms|privacy/iu.test(p.text));
+  } catch { return false; }
+}
+
+export function createPageReader(read = readPublicResource, render = renderPage): PageReader {
   const readDocument = async (url: string, signal: AbortSignal, claimRender = () => limits.maxRenderAttempts > 0, browserAvailable = false, upgrading = false): Promise<ExtractedPage> => {
     const initial = await read(url, AbortSignal.any([signal, AbortSignal.timeout(limits.documentFetchTimeoutMs)]),
       limits.maxResponseBytes, undefined, true);
@@ -38,7 +62,7 @@ export function createPageReader(read = readPublicResource): PageReader {
         const copy = await read(verified.copy, AbortSignal.any([signal, AbortSignal.timeout(limits.fetchTimeoutMs)]),
           limits.maxResponseBytes, new URL(verified.copy).origin);
         if (copy.url === verified.copy && copy.contentType.split(';')[0].trim().toLowerCase() === 'text/html') {
-          const document = extractPage(decode(copy), copy.url);
+          const document = extractPage(decode(copy), copy.url, false, copy.renderHeaders);
           const text = (document.title + document.paragraphs.map(p => p.text).join('')).replace(/\s/gu, '');
           if (createHash('sha256').update(text).digest('hex') === verified.sha256) return document;
         }
@@ -52,14 +76,15 @@ export function createPageReader(read = readPublicResource): PageReader {
       throw new ReadError('TEXT_UNAVAILABLE', browserAvailable ? url : undefined);
     if (mime === 'text/plain') {
       const lines = decode(initial).split(/\r?\n/).map(s => s.trim()).filter(Boolean);
-      if (!lines.length) throw new ReadError('TEXT_UNAVAILABLE');
-      return { url: initial.url, title: new URL(initial.url).hostname, links: [],
+      const text = { url: initial.url, title: new URL(initial.url).hostname, links: [],
         paragraphs: lines.map((text, i) => ({ id: 'p' + (i + 1), section: null, text })) };
+      if (!hasBody(text)) throw new ReadError('TEXT_UNAVAILABLE');
+      return text;
     }
     if (mime && !['text/html', 'application/xhtml+xml'].includes(mime)) throw new ReadError('TEXT_UNAVAILABLE');
     let renderResource = initial;
     let html = decode(initial);
-    const result = extractPage(html, initial.url);
+    const result = extractPage(html, initial.url, false, initial.renderHeaders);
     const assessment = assessBody(result);
     trace('material.assessment', { url: safeUrl(url), stage: 'static', ...assessment,
       paragraphCount: result.paragraphs.length, signals: result.contentSignals });
@@ -70,6 +95,7 @@ export function createPageReader(read = readPublicResource): PageReader {
         /^#!?\//.test(new URL(result.replacement).hash)) {
       throw new ReadError('TEXT_UNAVAILABLE', url, result.replacement);
     }
+    if (isPublishedIndex(html, result)) throw new ReadError('POLICY_INDEX');
     // A language index can have a privacy title and substantial site chrome.
     // Check for an explicit translation index linking multiple editions.
     const languageIndex = /(?:choose|select) (?:your |a )?(?:preferred )?language\b/i.test(html) &&
@@ -95,7 +121,7 @@ export function createPageReader(read = readPublicResource): PageReader {
         const resource = await read(frame.url, deadline, remaining, new URL(frame.url).origin, true, true);
         remaining -= resource.body.length;
         if (resource.url !== frame.url || !/^text\/html\b/i.test(resource.contentType)) throw new ReadError('TEXT_UNAVAILABLE');
-        const doc = extractPage(decode(resource), resource.url);
+        const doc = extractPage(decode(resource), resource.url, false, resource.renderHeaders);
         if (!hasBody(doc) || doc.movedOffOrigin || doc.replacement || doc.hasDeferredText ||
             doc.title.trim() !== frame.title) throw new ReadError('TEXT_UNAVAILABLE');
         for (const p of doc.paragraphs) paragraphs.push({...p, id: 'p' + (paragraphs.length + 1),
@@ -122,7 +148,7 @@ export function createPageReader(read = readPublicResource): PageReader {
       const linked = await read(canonicalLinks[0].url, AbortSignal.any([signal, AbortSignal.timeout(limits.fetchTimeoutMs)]),
         remaining, destination.origin);
       if (linked.url !== canonicalLinks[0].url || !/^text\/html\b/i.test(linked.contentType)) throw new ReadError('TEXT_UNAVAILABLE');
-      const document = extractPage(decode(linked), linked.url);
+      const document = extractPage(decode(linked), linked.url, false, linked.renderHeaders);
       if (hasBody(document) && !document.hasDeferredText && !document.movedOffOrigin && !document.replacement &&
           /privacy|terms|隐私政策|用户协议/i.test(document.title)) return document;
       throw new ReadError('TEXT_UNAVAILABLE');
@@ -155,7 +181,7 @@ export function createPageReader(read = readPublicResource): PageReader {
               if (final.protocol !== 'https:' || final.port || final.username || final.password) throw new ReadError('BLOCKED_URL');
               destination = final;
               if (/^text\/html\b/i.test(linked.contentType)) {
-                const intermediate = extractPage(decode(linked), final.href);
+                const intermediate = extractPage(decode(linked), final.href, false, linked.renderHeaders);
                 if (result.publishedDestination.startsWith('https://') && final.pathname !== '/' && !intermediate.replacement && !intermediate.movedOffOrigin &&
                     !intermediate.hasDeferredText && !intermediate.hasUrlSelectedPanels && hasBody(intermediate) &&
                     /privacy|terms|agreement|隐私|协议|条款/i.test(intermediate.title) &&
@@ -164,7 +190,7 @@ export function createPageReader(read = readPublicResource): PageReader {
                     !intermediate.replacement && !intermediate.movedOffOrigin &&
                     (!hasBody(intermediate) || intermediate.hasDeferredText || intermediate.hasUrlSelectedPanels) &&
                     claimRender()) {
-                  const rendered = await renderPage({
+                  const rendered = await render({
                     ...linked, body: Buffer.from(decode(linked)), contentType: 'text/html; charset=utf-8',
                   }, signal, read);
                   if (rendered.url === final.href && !rendered.replacement && !rendered.movedOffOrigin &&
@@ -192,29 +218,44 @@ export function createPageReader(read = readPublicResource): PageReader {
     let staticBody = !result.replacement && !result.hasUrlSelectedPanels && assessment.hasProse ? result : undefined;
     if (staticBody && assessment.state === 'readable') return staticBody;
     try {
-      const publishedRule = await readTencentRule(initial, signal, read) ?? await readNetdiskPolicy(initial, signal, read);
+      const publishedRule = await readTencentRule(initial, signal, read) ?? await readNetdiskPolicy(initial, signal, read)
+        ?? await readMusicPolicy(initial, html, signal, read);
       if (publishedRule) return publishedRule;
+      // Only empty, unchanged app entries may use a version-specific publisher resource.
+      if (initial.url === url && !result.paragraphs.length && !result.replacement && !result.documentFrame &&
+          !result.htmlAlternate && !result.hasUrlSelectedPanels && !result.movedOffOrigin) {
+        const policy = await readJingtongPolicy(initial, html, signal, read) ?? await readMujiPolicy(initial, html, signal, read);
+        if (policy) return policy;
+      }
     } catch {
       signal.throwIfAborted();
     }
-    // A legacy viewer may put its entire document in one same-origin frame.
-    // Read only one static document and share the wrapper's byte allowance.
-    const target = staticBody ? undefined : result.replacement ?? result.documentFrame ?? result.htmlAlternate;
+    // Follow a short chain of explicit same-origin viewer transitions. All
+    // steps share the original byte allowance and one fetch deadline.
+    let target = staticBody ? undefined : result.replacement ?? result.documentFrame ?? result.htmlAlternate;
     if (target) {
-      if (initial.body.length >= limits.maxResponseBytes) throw new ReadError('TEXT_UNAVAILABLE');
-      const frame = await read(target, AbortSignal.any([signal, AbortSignal.timeout(limits.fetchTimeoutMs)]),
-        limits.maxResponseBytes - initial.body.length, new URL(initial.url).origin);
-      if (new URL(frame.url).origin === new URL(initial.url).origin &&
-          /^(?:text\/html|application\/xhtml\+xml)(?:\s*;|$)/i.test(frame.contentType)) {
+      const visited = new Set([initial.url]);
+      let remaining = limits.maxResponseBytes - initial.body.length;
+      const deadline = AbortSignal.any([signal, AbortSignal.timeout(limits.fetchTimeoutMs)]);
+      while (target) {
+        if (remaining <= 0 || visited.size >= 3 || visited.has(target)) throw new ReadError('TEXT_UNAVAILABLE');
+        const frame = await read(target, deadline, remaining, destination.origin);
+        remaining -= frame.body.length;
+        if (remaining < 0 || visited.has(frame.url) || new URL(frame.url).origin !== destination.origin ||
+            !/^(?:text\/html|application\/xhtml\+xml)(?:\s*;|$)/i.test(frame.contentType))
+          throw new ReadError('TEXT_UNAVAILABLE');
+        visited.add(frame.url);
         html = decode(frame);
-        const document = extractPage(html, frame.url);
-        if (document.replacement || document.movedOffOrigin) throw new ReadError('TEXT_UNAVAILABLE');
-        if (hasBody(document)) {
+        renderResource = frame;
+        const document = extractPage(html, frame.url, false, frame.renderHeaders);
+        if (document.movedOffOrigin) throw new ReadError('TEXT_UNAVAILABLE');
+        if (!document.replacement && !document.hasUrlSelectedPanels && hasBody(document)) {
           if (!document.hasDeferredText) return document;
           staticBody = document;
+          break;
         }
-        renderResource = frame;
-      } else throw new ReadError('TEXT_UNAVAILABLE');
+        target = document.replacement ?? document.documentFrame ?? document.htmlAlternate;
+      }
     }
     const browserSource = renderResource.url === initial.url && initial.url.startsWith('https://') ? url : undefined;
     try {
@@ -236,7 +277,7 @@ export function createPageReader(read = readPublicResource): PageReader {
         const resource = await read(clean.href, AbortSignal.any([signal, AbortSignal.timeout(limits.fetchTimeoutMs)]),
           limits.maxResponseBytes - initial.body.length, clean.origin, true, true);
         if (resource.url === clean.href && /^text\/html\b/i.test(resource.contentType) &&
-            extractPage(decode(resource), clean.href).publishedPageId === result.publishedPageId) browserTarget = clean.href;
+            extractPage(decode(resource), clean.href, false, resource.renderHeaders).publishedPageId === result.publishedPageId) browserTarget = clean.href;
       } catch { signal.throwIfAborted(); }
     }
     // A hosted privacy center can route its empty home page to the published
@@ -268,7 +309,9 @@ export function createPageReader(read = readPublicResource): PageReader {
     try {
       // Chromium and the static extractor must interpret the initial bytes identically.
       trace('material.render_start', { url: safeUrl(renderResource.url) });
-      const rendered = await renderPage({ ...renderResource, body: Buffer.from(html), contentType: 'text/html; charset=utf-8' }, signal, read);
+      const rendered = await render({ ...renderResource, body: Buffer.from(html), contentType: 'text/html; charset=utf-8' }, signal, read);
+      if (!hasBody(rendered) || rendered.movedOffOrigin || rendered.replacement || rendered.hasDeferredText)
+        throw new ReadError('TEXT_UNAVAILABLE');
       trace('material.render_end', { url: safeUrl(rendered.url), paragraphCount: rendered.paragraphs.length });
       return rendered;
     } catch (error) {

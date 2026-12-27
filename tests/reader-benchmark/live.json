@@ -1,0 +1,583 @@
+{
+  "date": "2026-12-27",
+  "mode": "static",
+  "model": "none",
+  "current": {
+    "summary": {
+      "total": 22,
+      "totals": {
+        "pass": 21,
+        "review": 1
+      },
+      "groups": {
+        "document": {
+          "pass": 21,
+          "total": 22
+        }
+      }
+    },
+    "rows": [
+      {
+        "url": "https://st.music.163.com/official-terms/children",
+        "group": "document",
+        "requestedRender": false,
+        "paragraphs": 93,
+        "chars": 6397,
+        "sha256": "3d61caf8ee6f98473cb29236429c40fc9d5214d544d37eeeafebd8f9b1b681c8",
+        "status": "pass",
+        "failures": []
+      },
+      {
+        "url": "https://st.music.163.com/official-terms/service",
+        "group": "document",
+        "requestedRender": false,
+        "paragraphs": 106,
+        "chars": 7710,
+        "sha256": "2e7cd9b8cb713a8bb71713652a15ef4e065b2e8645895ca1dd802d920b9fd80a",
+        "status": "pass",
+        "failures": []
+      },
+      {
+        "url": "https://st.music.163.com/official-terms/privacy",
+        "group": "document",
+        "requestedRender": false,
+        "paragraphs": 249,
+        "chars": 20000,
+        "sha256": "dc40e99db7d6125479b56fa0c47fd0aaf6ddb44a0329b405c032e55be7a9e15b",
+        "status": "pass",
+        "failures": []
+      },
+      {
+        "url": "https://terms.alicdn.com/legal-agreement/terms/suit_bu1_taobao/suit_bu1_taobao201811121436_80276.html",
+        "group": "document",
+        "requestedRender": false,
+        "paragraphs": 16,
+        "chars": 1293,
+        "sha256": "e16cca364e61a437e59b83f233ebdb61ce9a183be9ea1230c6609813458acaf8",
+        "status": "pass",
+        "failures": []
+      },
+      {
+        "url": "https://terms.alicdn.com/legal-agreement/terms/suit_bu1_taobao/suit_bu1_taobao201703241622_61002.html",
+        "group": "document",
+        "requestedRender": false,
+        "paragraphs": 247,
+        "chars": 16525,
+        "sha256": "8765e8813779b871bfcab896ff6e859f941c5f831afce10b169dfc30454d3a0c",
+        "status": "pass",
+        "failures": []
+      },
+      {
+        "url": "https://terms.alicdn.com/legal-agreement/terms/suit_bu1_taobao/suit_bu1_taobao202107082341_94990.html",
+        "group": "document",
+        "requestedRender": false,
+        "paragraphs": 154,
+        "chars": 3313,
+        "sha256": "f27eac11cc40f2fa452cfb64c3ca550920cfdeebf64ca7d50f3006e31cbd4189",
+        "status": "pass",
+        "failures": []
+      },
+      {
+        "url": "https://terms.alicdn.com/legal-agreement/terms/TD/TD201609301342_19559.html",
+        "group": "document",
+        "requestedRender": false,
+        "paragraphs": 186,
+        "chars": 12528,
+        "sha256": "f5e8200cbb79fba03a818b95524cbc7e6bcea796023a84dabd116dc494f80f13",
+        "status": "pass",
+        "failures": []
+      },
+      {
+        "url": "https://terms.alicdn.com/legal-agreement/terms/suit_bu1_taobao/suit_bu1_taobao202105232129_47091.html",
+        "group": "document",
+        "requestedRender": false,
+        "paragraphs": 91,
+        "chars": 1209,
+        "sha256": "bc509d076ecdbcba138e87c4fcfc54ab7485154214a7294331f22ca518273d7f",
+        "status": "pass",
+        "failures": []
+      },
+      {
+        "url": "https://terms.alicdn.com/legal-agreement/terms/privacy_other/20220822071248467/20220822071248467.html",
+        "group": "document",
+        "requestedRender": false,
+        "paragraphs": 127,
+        "chars": 5114,
+        "sha256": "759921a5cac45972b33a2284178a7447cc49f4b2f690bd9979de2af42c17199e",
+        "status": "pass",
+        "failures": []
+      },
+      {
+        "url": "https://terms.alicdn.com/legal-agreement/terms/suit_bu1_taobao/suit_bu1_taobao202002250047_23397.html",
+        "group": "document",
+        "requestedRender": false,
+        "paragraphs": 95,
+        "chars": 3471,
+        "sha256": "e3ad4fb8b24fa27d7578b44f89a4e5dc68e220bf1d9655782080a4f9945d4fe5",
+        "status": "pass",
+        "failures": []
+      },
+      {
+        "url": "https://www.zhihu.com/term/privacy",
+        "group": "document",
+        "requestedRender": false,
+        "paragraphs": 175,
+        "chars": 17904,
+        "sha256": "44ed14b1cde7d964dedb3eb2b171f7ae8b83047420ee26646bf6998506f4329e",
+        "status": "pass",
+        "failures": []
+      },
+      {
+        "url": "https://www.microsoft.com/zh-cn/servicesagreement/",
+        "group": "document",
+        "requestedRender": false,
+        "paragraphs": 384,
+        "chars": 37120,
+        "sha256": "79d26a208a5ed49655f398d4685429f62d912cd9ea003f6886fcd341a5622249",
+        "status": "pass",
+        "failures": []
+      },
+      {
+        "url": "https://www.douban.com/about/privacy",
+        "group": "document",
+        "requestedRender": false,
+        "paragraphs": 210,
+        "chars": 15094,
+        "sha256": "06face15981700de91553f39fe9dc6d80458d2be136f872e130121eaa7899e6a",
+        "status": "pass",
+        "failures": []
+      },
+      {
+        "url": "https://www.apache.org/licenses/LICENSE-2.0.txt",
+        "group": "document",
+        "requestedRender": false,
+        "paragraphs": 169,
+        "chars": 8641,
+        "sha256": "ddacef491153f45022f5619519bb2016374a8c36e75153768493f45fb38d7992",
+        "status": "pass",
+        "failures": []
+      },
+      {
+        "url": "https://www.apple.com.cn/legal/privacy/szh/",
+        "group": "document",
+        "requestedRender": false,
+        "paragraphs": 85,
+        "chars": 9600,
+        "sha256": "56cad202eceffc4a0cb328fa57047c31fee52076e6a7c010aa4044e212329b8a",
+        "status": "pass",
+        "failures": []
+      },
+      {
+        "url": "https://www.mozilla.org/en-US/privacy/firefox/",
+        "group": "document",
+        "requestedRender": false,
+        "paragraphs": 253,
+        "chars": 30114,
+        "sha256": "4d852316a457bb2a6eeaa6d2e21d8eb3472d55375c3b0613485294a8cc8cf78d",
+        "status": "pass",
+        "failures": []
+      },
+      {
+        "url": "https://www.cloudflare.com/privacypolicy/",
+        "group": "document",
+        "requestedRender": false,
+        "paragraphs": 266,
+        "chars": 39239,
+        "sha256": "a8e367840f0493192968e56ab1a7ba17ae2181978984b84b265a1edcffade48f",
+        "status": "pass",
+        "failures": []
+      },
+      {
+        "url": "https://www.spotify.com/us/legal/privacy-policy/",
+        "group": "document",
+        "requestedRender": false,
+        "paragraphs": 578,
+        "chars": 34091,
+        "sha256": "a084784eada39738a1294ba1d978da76220a464b38a4803a283e3227aab0bdf2",
+        "status": "pass",
+        "failures": []
+      },
+      {
+        "url": "https://www.adobe.com/privacy/policy.html",
+        "group": "document",
+        "requestedRender": false,
+        "paragraphs": 241,
+        "chars": 35724,
+        "sha256": "73620c988a7864bcc829e8b91fb8ad9cdb27a667f4f988320a03deab7c9923d2",
+        "status": "pass",
+        "failures": []
+      },
+      {
+        "url": "https://www.apple.com/legal/internet-services/terms/site.html",
+        "group": "document",
+        "requestedRender": false,
+        "paragraphs": 51,
+        "chars": 16914,
+        "sha256": "974d6d0f13441b45c97fc67646bffaba2a59399955bad2bc43db21967dbbb113",
+        "status": "review",
+        "failures": [
+          "anchor-3"
+        ]
+      },
+      {
+        "url": "https://www.mozilla.org/en-US/about/legal/terms/mozilla/",
+        "group": "document",
+        "requestedRender": false,
+        "paragraphs": 44,
+        "chars": 9289,
+        "sha256": "330e332d66406061575f4bdc84db0a5c679728fa41b5b75e771b7a202c640ff4",
+        "status": "pass",
+        "failures": []
+      },
+      {
+        "url": "https://www.w3.org/policies/privacy/",
+        "group": "document",
+        "requestedRender": false,
+        "paragraphs": 17,
+        "chars": 3639,
+        "sha256": "68d73a921199ce34449fb37f6116124a179f978dc132b92f3697465ff8e2aa56",
+        "status": "pass",
+        "failures": []
+      }
+    ]
+  },
+  "holdout": {
+    "summary": {
+      "total": 22,
+      "totals": {
+        "pass": 14,
+        "FETCH_FAILED": 4,
+        "TEXT_UNAVAILABLE": 2,
+        "BLOCKED_URL": 2
+      },
+      "groups": {
+        "document": {
+          "pass": 10,
+          "total": 17
+        },
+        "negative": {
+          "pass": 3,
+          "total": 4
+        },
+        "explanation": {
+          "pass": 1,
+          "total": 1
+        }
+      }
+    },
+    "rows": [
+      {
+        "url": "https://docs.github.com/en/site-policy/github-terms/github-terms-of-service",
+        "group": "document",
+        "status": "pass",
+        "requestedRender": false,
+        "paragraphs": 189,
+        "chars": 38352,
+        "failures": [],
+        "sha256": "ac08801dfd8bd4731cce46b1d0c62bc5bdd7980e7c257b22718ff14049ce386e"
+      },
+      {
+        "url": "https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement",
+        "group": "document",
+        "status": "pass",
+        "requestedRender": false,
+        "paragraphs": 153,
+        "chars": 34619,
+        "failures": [],
+        "sha256": "20e985b5d691ce305a755bf34d5e9ca0ead2c7af68367aa4fd51b33f565d4dbe"
+      },
+      {
+        "url": "https://www.dropbox.com/terms",
+        "group": "document",
+        "status": "FETCH_FAILED",
+        "requestedRender": false
+      },
+      {
+        "url": "https://www.notion.com/terms",
+        "group": "document",
+        "status": "TEXT_UNAVAILABLE",
+        "requestedRender": true
+      },
+      {
+        "url": "https://www.dropbox.com/privacy",
+        "group": "document",
+        "status": "FETCH_FAILED",
+        "requestedRender": false
+      },
+      {
+        "url": "https://www.atlassian.com/legal/privacy-policy",
+        "group": "document",
+        "status": "pass",
+        "requestedRender": false,
+        "paragraphs": 273,
+        "chars": 49463,
+        "failures": [],
+        "sha256": "010513da8325fc85c6cbfa012ddae6d4b153b502210a1df0a5d29b5b8e9ebe9e"
+      },
+      {
+        "url": "https://www.canva.com/policies/privacy-policy/",
+        "group": "document",
+        "status": "BLOCKED_URL",
+        "requestedRender": false
+      },
+      {
+        "url": "https://www.figma.com/legal/privacy/",
+        "group": "document",
+        "status": "pass",
+        "requestedRender": false,
+        "paragraphs": 209,
+        "chars": 46419,
+        "failures": [],
+        "sha256": "b866290f4864dfb3aa60a5b43e64b815de2167ad253dce954e60363805f766eb"
+      },
+      {
+        "url": "https://www.apache.org/licenses/LICENSE-2.0",
+        "group": "document",
+        "status": "pass",
+        "requestedRender": false,
+        "paragraphs": 38,
+        "chars": 9319,
+        "failures": [],
+        "sha256": "cb3ef2f418a844631a4848a559ec22f3f1782321e9ba88b833505717d709cb3b"
+      },
+      {
+        "url": "https://www.gnu.org/licenses/agpl-3.0.en.html",
+        "group": "document",
+        "status": "pass",
+        "requestedRender": false,
+        "paragraphs": 104,
+        "chars": 28461,
+        "failures": [],
+        "sha256": "a4b46c83cb668328b6e7e9742e2c446916a035f934a7927a45afb5de552845ef"
+      },
+      {
+        "url": "https://www.bilibili.com/protocal/licence.html",
+        "group": "document",
+        "status": "pass",
+        "requestedRender": false,
+        "paragraphs": 189,
+        "chars": 12245,
+        "failures": [],
+        "sha256": "b07d87dcbb55eace1637a90616a1c3d11834d4aa6dcfd8eebdc7c6bda05efed3"
+      },
+      {
+        "url": "https://www.reddit.com/policies/privacy-policy",
+        "group": "document",
+        "status": "FETCH_FAILED",
+        "requestedRender": false
+      },
+      {
+        "url": "https://www.rust-lang.org/policies/privacy",
+        "group": "document",
+        "status": "BLOCKED_URL",
+        "requestedRender": false
+      },
+      {
+        "url": "https://www.bilibili.com/blackboard/privacy-pc.html",
+        "group": "document",
+        "status": "pass",
+        "requestedRender": false,
+        "paragraphs": 298,
+        "chars": 23624,
+        "failures": [],
+        "sha256": "5771cd7f34949adba9b9757a133c49da802c342075887f33b9cd238019c8c8bf"
+      },
+      {
+        "url": "https://privacy.qq.com/document/preview/3edf9af97f9242ac86fc52a90572ea8f",
+        "group": "document",
+        "status": "TEXT_UNAVAILABLE",
+        "requestedRender": true
+      },
+      {
+        "url": "https://www.douyin.com/draft/douyin_agreement/douyin_agreement_user.html",
+        "group": "document",
+        "status": "pass",
+        "requestedRender": false,
+        "paragraphs": 163,
+        "chars": 13195,
+        "failures": [],
+        "sha256": "41f4eb3c28312439de19a764a5e1aa232dd9d8d4bf31eda2db2db485eec8041c"
+      },
+      {
+        "url": "https://www.taobao.com/",
+        "group": "negative",
+        "status": "pass",
+        "requestedRender": true
+      },
+      {
+        "url": "https://privacy.baidu.com/policy",
+        "group": "document",
+        "status": "pass",
+        "requestedRender": false,
+        "paragraphs": 169,
+        "chars": 12654,
+        "failures": [],
+        "sha256": "b81a1e65299cca39f64706540649fc9b155c4d25f704b7b8a1292bd890809378"
+      },
+      {
+        "url": "https://github.com/login",
+        "group": "negative",
+        "status": "pass",
+        "requestedRender": true
+      },
+      {
+        "url": "https://www.apple.com/",
+        "group": "negative",
+        "status": "pass",
+        "requestedRender": true
+      },
+      {
+        "url": "https://www.gnu.org/licenses/",
+        "group": "explanation",
+        "status": "pass",
+        "requestedRender": false,
+        "paragraphs": 89,
+        "chars": 4633,
+        "failures": [],
+        "sha256": "909fcd203d9ea74c8922fccc4277d6bcce4ac111e3f264c89d2cc0e682ce1e87"
+      },
+      {
+        "url": "https://www.wikipedia.org/",
+        "group": "negative",
+        "status": "FETCH_FAILED",
+        "requestedRender": false
+      }
+    ]
+  },
+  "annex": {
+    "summary": {
+      "total": 12,
+      "totals": {
+        "pass": 10,
+        "review": 1,
+        "TEXT_UNAVAILABLE": 1
+      },
+      "groups": {
+        "document": {
+          "pass": 10,
+          "total": 12
+        }
+      }
+    },
+    "rows": [
+      {
+        "url": "https://www.douban.com/about/device_info",
+        "group": "document",
+        "requestedRender": false,
+        "paragraphs": 72,
+        "chars": 1402,
+        "sha256": "6c6b5aca6cf07450731c431a5cfdaec32c5338843ea44136213fa125a56680e2",
+        "status": "pass",
+        "failures": []
+      },
+      {
+        "url": "https://www.douban.com/about/collected_list",
+        "group": "document",
+        "requestedRender": false,
+        "paragraphs": 50,
+        "chars": 1454,
+        "sha256": "8590d45abc587d03570a6713242b5fcded0758f19bb23691660773603ea27c8c",
+        "status": "pass",
+        "failures": []
+      },
+      {
+        "url": "https://www.douban.com/about/thirdpartsdk",
+        "group": "document",
+        "requestedRender": false,
+        "paragraphs": 478,
+        "chars": 17450,
+        "sha256": "520c4458db00cac44996fcad15d9f516f2a4e3b8175c4effa6c9991483123551",
+        "status": "pass",
+        "failures": []
+      },
+      {
+        "url": "https://www.douban.com/about/minors_privacy",
+        "group": "document",
+        "requestedRender": false,
+        "paragraphs": 89,
+        "chars": 5207,
+        "sha256": "eceb6d2632ba53473daae2ffd1333b07a90cfd5731b2711f0662fb95ede8574b",
+        "status": "pass",
+        "failures": []
+      },
+      {
+        "url": "https://www.zhihu.com/term/permission",
+        "group": "document",
+        "requestedRender": false,
+        "paragraphs": 76,
+        "chars": 1997,
+        "sha256": "7b368c13f4cc4a8401dd7bea0393ad022c2109f6e33ba14f02f156f6464f2d7c",
+        "status": "pass",
+        "failures": []
+      },
+      {
+        "url": "https://www.zhihu.com/term/sdk",
+        "group": "document",
+        "requestedRender": false,
+        "paragraphs": 450,
+        "chars": 12761,
+        "sha256": "644c9e27859499e4bc1817b716428ba958a691aa43250f0de07d51021e7e40bf",
+        "status": "review",
+        "failures": [
+          "edition-or-body"
+        ]
+      },
+      {
+        "url": "https://www.apple.com.cn/legal/privacy/disclosure/",
+        "group": "document",
+        "requestedRender": false,
+        "paragraphs": 16,
+        "chars": 2088,
+        "sha256": "fb63434b83f09311f997bcd3a3df8c22b68ad7541d238dbd6f8614f014506e9b",
+        "status": "pass",
+        "failures": []
+      },
+      {
+        "url": "https://st.music.163.com/g/privacy/privacyList/index.html?showOpenBrowser=false",
+        "group": "document",
+        "requestedRender": true,
+        "status": "TEXT_UNAVAILABLE"
+      },
+      {
+        "url": "https://www.apple.com.cn/legal/privacy/szh/parent-disclosure/",
+        "group": "document",
+        "requestedRender": false,
+        "paragraphs": 61,
+        "chars": 8044,
+        "sha256": "5dfc054cdbc17b40d2c2bc3156d0ed10c723a0f7d9cdb2097fc0b7ec1c852a8e",
+        "status": "pass",
+        "failures": []
+      },
+      {
+        "url": "https://y.music.163.com/g/yida/3a56f958d00b4e1f9f9295196e06fbd1",
+        "group": "document",
+        "requestedRender": false,
+        "paragraphs": 859,
+        "chars": 21351,
+        "sha256": "562670a60958b8e8555a37caa2ee744c8ab53343f0c059beb7077e2d786817ee",
+        "status": "pass",
+        "failures": []
+      },
+      {
+        "url": "https://privacy.baidu.com/policy/children-privacy-policy/index.html",
+        "group": "document",
+        "requestedRender": false,
+        "paragraphs": 170,
+        "chars": 10842,
+        "sha256": "d32f0ebd4fb5b9f1a566c1c8a0ecc6e876d2ef6261b43601a2b812a36f9ba3ba",
+        "status": "pass",
+        "failures": []
+      },
+      {
+        "url": "https://y.music.163.com/g/yida/e87e6129168a44fe9dce7fa5aba18f00",
+        "group": "document",
+        "requestedRender": false,
+        "paragraphs": 268,
+        "chars": 7877,
+        "sha256": "35a89814350b3749b544761a9ad59dca58a948b488d2ef5fefc681f75479cbc4",
+        "status": "pass",
+        "failures": []
+      }
+    ]
+  }
+}

@@ -24,7 +24,7 @@ const settingsFields = z.strictObject({
   reasoningEffort: z.enum(reasoningEfforts),
   modelTimeoutMs: timeout,
   analysisTimeoutMs: timeout,
-  maxLookupRounds: z.number().int().min(0).max(config.limits.maxNewUrlsPerTurn),
+  maxLookupRounds: z.number().int().min(0).max(5),
   apiKey: z.string().trim().max(4096).regex(/^[\x21-\x7e]*$/).optional(),
 });
 

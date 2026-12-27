@@ -1,5 +1,7 @@
 # ToScan
 
+后端回归测试见[网页解析评测](tests/reader-benchmark/README.md)、[独立样本评测](tests/reader-independent/README.md)和[性能测试](tests/backend-performance/README.md)。安装依赖后，用 `npm run eval:backend` 在本地检查网页解析、证据覆盖和隐私控制，不需要模型密钥。
+
 ToScan 是一个面向公开用户协议和隐私政策的问答工具。给出一份或多份协议链接，就可以围绕具体问题提问，例如「平台可以把我上传的原创作品用于付费广告吗？」回答中的引文可以点开，查看本轮实际读取的原文段落。
 
 - **网页工作台**支持粘贴多份协议链接、查看引文和继续追问。追问时可以补充新链接。

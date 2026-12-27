@@ -49,7 +49,8 @@ export interface WebResource {
 
 const unzip = promisify(gunzip);
 const publicPolicyHosts = new Set(['www.bilibili.com', 'member.bilibili.com', 'activity.hdslb.com', 'i0.hdslb.com',
-  'www.douyin.com', 'sf3-cdn-tos.douyinstatic.com']);
+  'www.douyin.com', 'sf3-cdn-tos.douyinstatic.com', 'terms.alicdn.com', 'render.alipay.com',
+  'st.music.163.com', 's5.music.126.net', 'y.music.163.com']);
 
 /** Only re-resolve known or explicitly configured public hosts when local DNS returns exclusively fake IPs.
  * Literal addresses, mixed/private results and all other names keep the normal validation path. */
@@ -68,11 +69,40 @@ export async function readPublicResource(address: string, signal: AbortSignal, m
     // A public GET may lose its connection. Revalidate every hop on retry,
     // charging both attempts to the caller's original deadline.
     if ((error as NodeJS.ErrnoException).code !== 'ECONNRESET' || signal.aborted) throw error;
-    return readResource(address, signal, maxBytes, 5, origin, documentRequest, true, httpsOnly);
+    return readResource(address, signal, maxBytes, 5, origin, documentRequest, true, httpsOnly, publicDns);
   }
 }
 
 type PublicTargets = { address: string; family: number }[];
+
+// A proxy may serve synthetic addresses for every hostname and reset IP-only
+// TLS. This transport is restricted to the fixed resolver, never a page URL.
+// Certificate checks remain enabled. Do not forward URL paths or follow redirects.
+async function policyDns(host: string, signal: AbortSignal) {
+  const providers = await lookup('dns.google', { all: true }).catch(() => []);
+  if (!needsPolicyDns('dns.google', providers, 'dns.google')) {
+    return readResource('https://8.8.8.8/resolve?type=A&name=' + encodeURIComponent(host),
+      signal, 16384, 0, 'https://8.8.8.8', false);
+  }
+  const endpoint = new URL('https://dns.google/resolve?type=A');
+  endpoint.searchParams.set('name', host);
+  return readResource(endpoint.href, signal, 16384, 0, endpoint.origin, false, false, true,
+    new Map(), providers[0]);
+}
+
+export function policyAnswers(body: Buffer, host: string) {
+  const reply = JSON.parse(body.toString('utf8'));
+  if (reply?.Status !== 0 || reply.TC || !Array.isArray(reply.Answer) ||
+      !Array.isArray(reply.Question) || reply.Question.length !== 1 || reply.Question[0]?.type !== 1 ||
+      typeof reply.Question[0]?.name !== 'string' ||
+      reply.Question[0]?.name?.toLowerCase().replace(/\.$/, '') !== host.toLowerCase().replace(/\.$/, ''))
+    throw new ReadError('FETCH_FAILED');
+  const targets: PublicTargets = reply.Answer.filter((rr: { type: number }) => rr?.type === 1)
+    .map((rr: { data: string }) => ({ address: rr.data, family: 4 }));
+  if (!targets.length || targets.some(t => typeof t.address !== 'string' || isIP(t.address) !== 4 || !publicAddress(t.address)))
+    throw new ReadError('BLOCKED_URL');
+  return targets;
+}
 
 export async function resolvePublicTargets(url: URL, signal: AbortSignal, publicDns = new Map<string, PublicTargets>()) {
   const host = url.hostname.replace(/^\[|\]$/g, '');
@@ -81,11 +111,8 @@ export async function resolvePublicTargets(url: URL, signal: AbortSignal, public
     const previous = publicDns.get(host);
     if (previous) targets = previous;
     else {
-      const dns = await readResource('https://8.8.8.8/resolve?type=A&name=' + host, signal, 16384, 0, 'https://8.8.8.8', false);
-      const reply = JSON.parse(dns.body.toString('utf8'));
-      const answers = reply.Status === 0 && Array.isArray(reply.Answer) ? reply.Answer : [];
-      targets = answers.filter((rr: { type: number }) => rr.type === 1)
-        .map((rr: { data: string }) => ({ address: rr.data, family: 4 }));
+      const dns = await policyDns(host, signal);
+      targets = policyAnswers(dns.body, host);
       publicDns.set(host, targets);
     }
   }
@@ -94,13 +121,15 @@ export async function resolvePublicTargets(url: URL, signal: AbortSignal, public
 }
 
 async function readResource(address: string, signal: AbortSignal, maxBytes: number, maxRedirects: number, origin: string | undefined, documentRequest: boolean, retried = false, httpsOnly = false,
-  publicDns = new Map<string, PublicTargets>()): Promise<WebResource> {
+  publicDns = new Map<string, PublicTargets>(), resolver?: PublicTargets[number]): Promise<WebResource> {
   let url = parseWebUrl(address);
   let httpsChain = url?.protocol === 'https:';
   for (let hop = 0; hop <= maxRedirects; hop++) {
     signal.throwIfAborted();
     if (!url || (httpsOnly && url.protocol !== 'https:') || (origin && url.origin !== origin)) throw new ReadError('BLOCKED_URL');
-    const targets = await resolvePublicTargets(url, signal, publicDns);
+    if (resolver && (url.origin !== 'https://dns.google' || url.pathname !== '/resolve' || maxRedirects !== 0))
+      throw new ReadError('BLOCKED_URL');
+    const targets = resolver ? [resolver] : await resolvePublicTargets(url, signal, publicDns);
     signal.throwIfAborted();
     const target = (retried && targets.length > 1) ? targets[1] : targets[0];
     const transport = url.protocol === 'https:' ? https : http;

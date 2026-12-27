@@ -1,5 +1,8 @@
 import { withTrace, trace } from '../diagnostics.ts';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import { TransferLog } from '../model-transfer.ts';
+import { redactQuestion } from './privacy.ts';
+import { historyAnswer } from './model-input.ts';
 import config from '../../config/default.json' with { type: 'json' };
 import type { Analyze } from '../analysis/contracts.ts';
 import { AnalysisError } from '../analysis/errors.ts';
@@ -66,7 +69,11 @@ function validate(body: unknown, first: boolean, limits: Limits) {
   }
   const resumeToken = typeof fields.resumeToken === 'string' && !wanted.length ? fields.resumeToken : undefined;
   const relatedRead: BrowserReadOptions['relatedRead'] = fields.relatedRead === 'available' || fields.relatedRead === 'complete' ? fields.relatedRead : undefined;
-  return { question, urls: [...urls], browserReadUrls: wanted, browserDocuments, resumeToken, relatedRead };
+  const evidenceScope = fields.evidenceScope;
+  if (evidenceScope !== undefined && evidenceScope !== 'selected' && evidenceScope !== 'compare') return;
+  if (evidenceScope === 'selected' && !urls.size) return;
+  return { question, urls: [...urls], browserReadUrls: wanted, browserDocuments, resumeToken, relatedRead,
+    evidenceScope: evidenceScope as BrowserReadOptions['evidenceScope'] };
 }
 
 interface TurnSettings {
@@ -118,6 +125,10 @@ export function createService(analyze: Analyze | { forTurn(): TurnSettings }, re
       const turnLimits = { ...limits, analysisTimeoutMs: turn.analysisTimeoutMs, maxLookupRounds: turn.maxLookupRounds };
       trace('request.start', { analysisId: record.id, selectedCount: request.urls.length,
         continuation: !!request.resumeToken, timeoutMs: turnLimits.analysisTimeoutMs });
+      const log = new TransferLog();
+      const masked = redactQuestion(request.question);
+      const questionHash = createHash('sha256').update(JSON.stringify([request.question, request.evidenceScope])).digest('hex');
+      const failure = (code: ErrorResponse['error']['code']) => ({ ...fail(code), ...(log.calls.length && { transfers: log.calls }) });
       const controller = new AbortController();
       record.pending = controller;
       active.add(controller);
@@ -136,7 +147,7 @@ export function createService(analyze: Analyze | { forTurn(): TurnSettings }, re
         const token = request.resumeToken;
         const entry = token && retries.get(token);
         if (token && entry && entry.sid === sid && entry.recordId === recordId &&
-            entry.revision === record.history.length && entry.question === request.question &&
+            entry.revision === record.history.length && entry.question === questionHash &&
             (request.relatedRead !== 'complete' || JSON.stringify(entry.selected) === JSON.stringify(request.urls))) {
           resumed = entry.reads;
           discard(token);
@@ -146,17 +157,18 @@ export function createService(analyze: Analyze | { forTurn(): TurnSettings }, re
           trace('request.error', { code: 'INVALID_INPUT' });
           return fail('INVALID_INPUT');
         }
-        const result = await Promise.race([aborted, analyzeTurn(record, request.question, request.urls, signal, turn.analyze, read, turnLimits, request, resumed)]);
+        const result = await Promise.race([aborted, analyzeTurn(record, masked.text, request.urls, signal, turn.analyze, read, turnLimits, request, resumed, log, masked.counts)]);
         signal.throwIfAborted();
         record.materials = result.materials;
         record.byUrl = result.byUrl;
-        record.history = [...record.history, { question: request.question, answer: result.answer }];
+      record.current = result.current;
+        record.history = [...record.history, { question: masked.text, answer: historyAnswer(result.answer) }];
         trace('request.end', { findings: result.answer.findings.length, gaps: result.answer.gaps.length });
         return ok(result.answer);
       } catch (error) {
         if (signal.aborted) {
           trace('request.error', { code: signal.reason?.name === 'TimeoutError' ? 'ANALYSIS_TIMEOUT' : 'CANCELLED', source: 'host_signal' });
-          return fail(signal.reason?.name === 'TimeoutError' ? 'ANALYSIS_TIMEOUT' : 'NOT_FOUND');
+          return failure(signal.reason?.name === 'TimeoutError' ? 'ANALYSIS_TIMEOUT' : 'NOT_FOUND');
         }
         if (error instanceof BrowserReadNeeded) {
           trace('request.pause', { reason: 'BROWSER_READ_NEEDED', requestedCount: error.urls.length });
@@ -166,17 +178,17 @@ export function createService(analyze: Analyze | { forTurn(): TurnSettings }, re
           if (retries.size >= 16 && !oldest.done) discard(oldest.value);
           const resumeToken = randomUUID();
           const timer = setTimeout(() => discard(resumeToken), 240_000).unref();
-          retries.set(resumeToken, {sid, recordId, revision: record.history.length, question: request.question, reads: error.seedReads, selected: request.urls, requested: error.urls, timer});
-          return { ok: false as const, code: 'BROWSER_READ_NEEDED' as const, urls: error.urls, resumeToken,
+          retries.set(resumeToken, {sid, recordId, revision: record.history.length, question: questionHash, reads: error.seedReads, selected: request.urls, requested: error.urls, timer});
+          return { ok: false as const, code: 'BROWSER_READ_NEEDED' as const, ...(log.calls.length && { transfers: log.calls }), urls: error.urls, resumeToken,
             ...(error.urls.some(url => !request.urls.includes(url)) && { relatedUrls: error.urls.filter(url => !request.urls.includes(url)) }),
             ...(Object.keys(error.targets).length && { targets: error.targets }),
             ...(Object.keys(error.proposals).length && { proposals: error.proposals }) };
         }
         trace('request.error', { code: error instanceof AnalysisError ? error.code : 'ANALYSIS_FAILED',
           ...(error instanceof AnalysisError && error.code === 'MODEL_TIMEOUT' ? { source: 'model_request' } : {}) });
-        if (error instanceof AnalysisError && error.code === 'MODEL_TIMEOUT') return fail('ANALYSIS_TIMEOUT');
-        if (error instanceof AnalysisError && error.code === 'INPUT_TOO_LONG') return fail('INVALID_INPUT');
-        return fail('ANALYSIS_FAILED');
+        if (error instanceof AnalysisError && error.code === 'MODEL_TIMEOUT') return failure('ANALYSIS_TIMEOUT');
+        if (error instanceof AnalysisError && error.code === 'INPUT_TOO_LONG') return failure('INVALID_INPUT');
+        return failure('ANALYSIS_FAILED');
       } finally {
         signal.removeEventListener('abort', onAbort);
         clearTimeout(timeout);

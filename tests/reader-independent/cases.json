@@ -1,0 +1,357 @@
+{
+  "version": 1,
+  "public": [
+    {
+      "kind": "policy",
+      "url": "https://www.python.org/privacy/",
+      "anchors": [
+        "privacy",
+        "information"
+      ]
+    },
+    {
+      "kind": "policy",
+      "url": "https://signal.org/legal/",
+      "anchors": [
+        "terms",
+        "contact"
+      ]
+    },
+    {
+      "kind": "policy",
+      "url": "https://telegram.org/privacy",
+      "anchors": [
+        "privacy",
+        "data"
+      ]
+    },
+    {
+      "kind": "policy",
+      "url": "https://wordpress.org/about/privacy/",
+      "anchors": [
+        "privacy",
+        "information"
+      ]
+    },
+    {
+      "kind": "policy",
+      "url": "https://proton.me/legal/privacy",
+      "anchors": [
+        "privacy",
+        "data"
+      ]
+    },
+    {
+      "kind": "policy",
+      "url": "https://www.postgresql.org/about/privacypolicy/",
+      "anchors": [
+        "privacy",
+        "data"
+      ]
+    },
+    {
+      "kind": "policy",
+      "url": "https://www.debian.org/legal/privacy",
+      "anchors": [
+        "privacy",
+        "information"
+      ]
+    },
+    {
+      "kind": "policy",
+      "url": "https://www.eclipse.org/legal/privacy.php",
+      "anchors": [
+        "privacy",
+        "data"
+      ]
+    },
+    {
+      "kind": "policy",
+      "url": "https://www.shopify.com/legal/terms",
+      "anchors": [
+        "terms",
+        "service"
+      ]
+    },
+    {
+      "kind": "policy",
+      "url": "https://www.postman.com/legal/terms/",
+      "anchors": [
+        "terms",
+        "service"
+      ]
+    },
+    {
+      "kind": "policy",
+      "url": "https://www.xiaohongshu.com/protocols/privacy",
+      "anchors": [
+        "隐私",
+        "信息"
+      ]
+    },
+    {
+      "kind": "login",
+      "url": "https://pypi.org/account/login/",
+      "anchors": []
+    },
+    {
+      "kind": "login",
+      "url": "https://gitlab.com/users/sign_in",
+      "anchors": []
+    },
+    {
+      "kind": "login",
+      "url": "https://codeberg.org/user/login",
+      "anchors": []
+    },
+    {
+      "kind": "login",
+      "url": "https://gitee.com/login",
+      "anchors": []
+    },
+    {
+      "kind": "login",
+      "url": "https://stackoverflow.com/users/login",
+      "anchors": []
+    },
+    {
+      "kind": "login",
+      "url": "https://account.jetbrains.com/login",
+      "anchors": []
+    },
+    {
+      "kind": "login",
+      "url": "https://www.kaggle.com/account/login",
+      "anchors": []
+    },
+    {
+      "kind": "login",
+      "url": "https://www.flickr.com/signin",
+      "anchors": []
+    },
+    {
+      "kind": "other",
+      "url": "https://www.iana.org/help/example-domains",
+      "anchors": [
+        "example domains",
+        "documentation"
+      ]
+    },
+    {
+      "kind": "other",
+      "url": "https://httpbin.org/html",
+      "anchors": [
+        "Herman Melville",
+        "blacksmith"
+      ]
+    },
+    {
+      "kind": "other",
+      "url": "https://go.dev/doc/",
+      "anchors": [
+        "documentation",
+        "install"
+      ]
+    },
+    {
+      "kind": "other",
+      "url": "https://vuejs.org/guide/introduction.html",
+      "anchors": [
+        "introduction",
+        "javascript"
+      ]
+    },
+    {
+      "kind": "other",
+      "url": "https://www.sqlite.org/about.html",
+      "anchors": [
+        "sqlite",
+        "database"
+      ]
+    },
+    {
+      "kind": "other",
+      "url": "https://www.freebsd.org/about/",
+      "anchors": [
+        "freebsd",
+        "operating system"
+      ]
+    },
+    {
+      "kind": "policy",
+      "url": "https://www.wps.cn/privacy/privacyprotect/",
+      "anchors": [
+        "隐私",
+        "信息"
+      ]
+    },
+    {
+      "kind": "policy",
+      "url": "https://www.snap.com/en-US/privacy/privacy-policy",
+      "anchors": [
+        "privacy",
+        "information"
+      ]
+    },
+    {
+      "kind": "policy",
+      "url": "https://www.line.me/zh-hant/terms/policy/",
+      "anchors": [
+        "隱私",
+        "資料"
+      ]
+    }
+  ],
+  "synthetic": [
+    {
+      "id": "notice-short",
+      "html": "<div>须年满十六岁。</div>",
+      "expected": "须年满十六岁。"
+    },
+    {
+      "id": "license-noise",
+      "html": "<aside>月刊推荐</aside><main><p>署名后可公开转载。</p><p>禁止更改作者名。</p></main>",
+      "expected": "署名后可公开转载。禁止更改作者名。"
+    },
+    {
+      "id": "availability",
+      "html": "<article><p>服务暂时不可用时，我们按小时退费。</p></article>",
+      "expected": "服务暂时不可用时，我们按小时退费。"
+    },
+    {
+      "id": "consent",
+      "html": "<article>甲方可拒绝<button>确认</button>数据授权。</article>",
+      "expected": "甲方可拒绝数据授权。"
+    },
+    {
+      "id": "conditional",
+      "html": "<h2>计费方式</h2><dl><dt>开通首月</dt><dd>按天计费。</dd><dt>次月</dt><dd>按月计费。</dd></dl>",
+      "expected": "计费方式开通首月按天计费。次月按月计费。"
+    },
+    {
+      "id": "scope",
+      "html": "<article><h1>共享范围</h1><ol><li>本地存储</li><li>云端仅存索引</li></ol></article><footer>投诉热线</footer>",
+      "expected": "共享范围本地存储云端仅存索引"
+    },
+    {
+      "id": "zh-hant",
+      "html": "<main><p>得隨時提出更正請求。</p><p>申訴信箱另列於附件。</p></main>",
+      "expected": "得隨時提出更正請求。申訴信箱另列於附件。"
+    },
+    {
+      "id": "report",
+      "html": "<p>If the service is unavailable, notify support.</p><p>Keep your receipt.</p>",
+      "expected": "If the service is unavailable, notify support. Keep your receipt."
+    },
+    {
+      "id": "unicode",
+      "html": "<p>通知方式包括 📧 电子邮件和站内信。</p>",
+      "expected": "通知方式包括 📧 电子邮件和站内信。"
+    },
+    {
+      "id": "hidden-attr",
+      "html": "<p hidden=\"hidden\">保存无限期。</p><article><p>日志只保留到会话结束。</p></article>",
+      "expected": "日志只保留到会话结束。"
+    },
+    {
+      "id": "partner",
+      "html": "<table><thead><tr><th>处理者</th><th>字段</th></tr></thead><tbody><tr><td>蓝橙</td><td>时区</td></tr></tbody></table>",
+      "expected": "处理者字段蓝橙时区"
+    },
+    {
+      "id": "contact",
+      "html": "<p>申诉请发至 <a href=\"mailto:help@example.com\">help@example.com</a>。</p>",
+      "expected": "申诉请发至 help@example.com。"
+    },
+    {
+      "id": "auth-zh",
+      "html": "<title>登录中心</title><main><h1>欢迎回来</h1><p>输入手机号，获取短信验证码。</p><form><input type=\"tel\"><button>登录</button></form></main>",
+      "expected": null
+    },
+    {
+      "id": "auth-en",
+      "html": "<title>Account Login</title><p>Sign in with your work email.</p><form><input type=\"password\"><button>Continue</button></form>",
+      "expected": null
+    },
+    {
+      "id": "auth-sso",
+      "html": "<main><h1>企业统一身份认证</h1><a href=\"/sso\">单点登录</a></main>",
+      "expected": null
+    },
+    {
+      "id": "auth-needed",
+      "html": "<p>请先登录后查看此页面。</p>",
+      "expected": null
+    },
+    {
+      "id": "verify-robot",
+      "html": "<title>Security check</title><p>Please confirm you are not a robot.</p>",
+      "expected": null
+    },
+    {
+      "id": "verify-block",
+      "html": "<h1>Access denied</h1><p>You do not have permission to access this resource.</p>",
+      "expected": null
+    },
+    {
+      "id": "verify-wait",
+      "html": "<p>正在进行安全检测，完成后将自动跳转。</p>",
+      "expected": null
+    },
+    {
+      "id": "service-http",
+      "html": "<h1>503 Service Unavailable</h1><p>The server is under maintenance.</p>",
+      "expected": null
+    },
+    {
+      "id": "service-retry",
+      "html": "<p>请求超时，请重试。</p>",
+      "expected": null
+    },
+    {
+      "id": "service-expired",
+      "html": "<p>该分享链接已失效。</p>",
+      "expected": null
+    },
+    {
+      "id": "service-404",
+      "html": "<h1>找不到页面</h1><p>你访问的链接可能已经过期。</p>",
+      "expected": null
+    },
+    {
+      "id": "shell-aria",
+      "html": "<main aria-busy=\"true\"><p>读取中…</p></main>",
+      "expected": null
+    },
+    {
+      "id": "shell-noscript",
+      "html": "<noscript>请开启脚本后刷新。</noscript><div id=\"root\"></div>",
+      "expected": null
+    },
+    {
+      "id": "shell-overlay",
+      "html": "<div id=\"app\"></div><div style=\"visibility:hidden\">百川文库</div>",
+      "expected": null
+    },
+    {
+      "id": "shell-spinner",
+      "html": "<main><div role=\"status\">Loading document…</div></main>",
+      "expected": null
+    },
+    {
+      "id": "links-index",
+      "html": "<nav><a href=\"/a\">会员条款</a><a href=\"/b\">个人信息保护声明</a></nav>",
+      "expected": null
+    },
+    {
+      "id": "links-entry",
+      "html": "<main><a href=\"/agreement\">点击查看完整协议</a></main>",
+      "expected": null
+    },
+    {
+      "id": "links-list",
+      "html": "<h1>协议目录</h1><ul><li><a href=\"/a\">儿童保护政策</a></li><li><a href=\"/b\">付费条款</a></li></ul>",
+      "expected": null
+    }
+  ]
+}

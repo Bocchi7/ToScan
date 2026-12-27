@@ -1,0 +1,54 @@
+{
+  "node": "v24.14.0",
+  "platform": "win32",
+  "fixtures": "synthetic, offline",
+  "results": [
+    {
+      "name": "static-control",
+      "dynamic": false,
+      "attempts": 0,
+      "completed": 0,
+      "seen": [
+        "/terms"
+      ],
+      "ms": 9,
+      "status": "passed"
+    },
+    {
+      "name": "hidden-label-redirect",
+      "dynamic": true,
+      "attempts": 1,
+      "completed": 0,
+      "seen": [
+        "/terms"
+      ],
+      "ms": 20,
+      "status": "blocked",
+      "reason": "spawn EPERM"
+    },
+    {
+      "name": "delayed-fetch",
+      "dynamic": true,
+      "attempts": 1,
+      "completed": 0,
+      "seen": [
+        "/terms"
+      ],
+      "ms": 4,
+      "status": "blocked",
+      "reason": "spawn EPERM"
+    },
+    {
+      "name": "computed-hidden-edition",
+      "dynamic": true,
+      "attempts": 1,
+      "completed": 0,
+      "seen": [
+        "/terms"
+      ],
+      "ms": 5,
+      "status": "blocked",
+      "reason": "spawn EPERM"
+    }
+  ]
+}

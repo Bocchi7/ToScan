@@ -1,0 +1,109 @@
+[
+  {
+    "url": "https://www.douban.com/about/collected_list",
+    "anchors": [
+      "个人信息",
+      "收集"
+    ],
+    "minChars": 1000,
+    "digest": "8590d45abc587d03570a6713242b5fcded0758f19bb23691660773603ea27c8c"
+  },
+  {
+    "url": "https://www.douban.com/about/device_info",
+    "anchors": [
+      "权限",
+      "相机"
+    ],
+    "minChars": 1000,
+    "digest": "6c6b5aca6cf07450731c431a5cfdaec32c5338843ea44136213fa125a56680e2"
+  },
+  {
+    "url": "https://www.douban.com/about/thirdpartsdk",
+    "anchors": [
+      "第三方",
+      "SDK"
+    ],
+    "minChars": 13000,
+    "digest": "520c4458db00cac44996fcad15d9f516f2a4e3b8175c4effa6c9991483123551"
+  },
+  {
+    "url": "https://www.douban.com/about/minors_privacy",
+    "anchors": [
+      "未成年人",
+      "个人信息"
+    ],
+    "minChars": 3900,
+    "digest": "eceb6d2632ba53473daae2ffd1333b07a90cfd5731b2711f0662fb95ede8574b"
+  },
+  {
+    "url": "https://www.zhihu.com/term/permission",
+    "anchors": [
+      "权限",
+      "相机"
+    ],
+    "minChars": 1400,
+    "digest": "7b368c13f4cc4a8401dd7bea0393ad022c2109f6e33ba14f02f156f6464f2d7c"
+  },
+  {
+    "url": "https://www.zhihu.com/term/sdk",
+    "anchors": [
+      "第三方",
+      "SDK"
+    ],
+    "minChars": 9500,
+    "digest": "6685cce05216866536d8a06e774a34bb3d7fdd5adbf43a2a315d2420ed87f044"
+  },
+  {
+    "url": "https://www.apple.com.cn/legal/privacy/disclosure/",
+    "anchors": [
+      "个人信息",
+      "中国"
+    ],
+    "minChars": 1500,
+    "digest": "fb63434b83f09311f997bcd3a3df8c22b68ad7541d238dbd6f8614f014506e9b"
+  },
+  {
+    "url": "https://www.apple.com.cn/legal/privacy/szh/parent-disclosure/",
+    "anchors": [
+      "儿童",
+      "信息"
+    ],
+    "minChars": 6000,
+    "digest": "5dfc054cdbc17b40d2c2bc3156d0ed10c723a0f7d9cdb2097fc0b7ec1c852a8e"
+  },
+  {
+    "url": "https://st.music.163.com/g/privacy/privacyList/index.html?showOpenBrowser=false",
+    "anchors": [
+      "收集",
+      "信息"
+    ],
+    "minChars": 300
+  },
+  {
+    "url": "https://y.music.163.com/g/yida/e87e6129168a44fe9dce7fa5aba18f00",
+    "anchors": [
+      "权限",
+      "相机"
+    ],
+    "minChars": 5900,
+    "digest": "35a89814350b3749b544761a9ad59dca58a948b488d2ef5fefc681f75479cbc4"
+  },
+  {
+    "url": "https://y.music.163.com/g/yida/3a56f958d00b4e1f9f9295196e06fbd1",
+    "anchors": [
+      "第三方",
+      "SDK"
+    ],
+    "minChars": 16000,
+    "digest": "562670a60958b8e8555a37caa2ee744c8ab53343f0c059beb7077e2d786817ee"
+  },
+  {
+    "url": "https://privacy.baidu.com/policy/children-privacy-policy/index.html",
+    "anchors": [
+      "儿童",
+      "信息"
+    ],
+    "minChars": 8100,
+    "digest": "d32f0ebd4fb5b9f1a566c1c8a0ecc6e876d2ef6261b43601a2b812a36f9ba3ba"
+  }
+]

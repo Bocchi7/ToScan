@@ -1,3 +1,4 @@
+import { redactQuestion } from './privacy.ts';
 import cookie from '@fastify/cookie';
 import Fastify from 'fastify';
 import type { FastifyReply, FastifyRequest } from 'fastify';
@@ -24,7 +25,7 @@ function sendResult<T>(reply: FastifyReply, result: ServiceResult<T>, status: nu
   if (result.ok) return reply.code(status).send(result.value);
   return reply.code(errorStatus[result.code]).send({ error: { code: result.code, ...(result.urls && { urls: result.urls }),
     ...(result.targets && { targets: result.targets }), ...(result.proposals && { proposals: result.proposals }),
-    ...(result.resumeToken && { resumeToken: result.resumeToken }), ...(result.relatedUrls && { relatedUrls: result.relatedUrls }) } });
+    ...(result.transfers && { transfers: result.transfers }), ...(result.resumeToken && { resumeToken: result.resumeToken }), ...(result.relatedUrls && { relatedUrls: result.relatedUrls }) } });
 }
 
 function allowSettings(request: FastifyRequest) {
@@ -54,6 +55,22 @@ interface DocumentParams extends AnalysisParams {
 export function buildApp({ analysisService, settings, secureCookies = false }: AppOptions) {
   const app = Fastify();
   app.register(cookie);
+  app.addHook('onRequest', async (_request, reply) => { reply.header('Cache-Control', 'no-store'); });
+  app.get('/api/privacy', async () => ({
+    preview: '预览问题会发给本后端执行规则检测，不建立分析会话，不访问网页或调用模型。',
+    reading: '读取网站需要原始链接。仅对指定站点出现合成地址时，可能向 Google Public DNS 查询域名。',
+    scope: '追问换用新链接时，默认只使用本次选择及其关联材料。需要比较时请明确说明要和上一份协议比较。未提交链接时沿用当前材料。',
+    model: '同意分析后，模型可能收到脱敏后的问题、当前范围内的近期对话、按规则脱敏的正文节选、候选链接的域名和路径、补查结果。工具调用或格式修复可能重复传输。',
+    limits: '按格式识别手机号、身份证号、邮箱和常见凭证，不能保证识别姓名、住址、链接路径或网页正文中的全部隐私信息。',
+    retention: '本后端将证据快照和会话保留在内存中。清除会话不能撤回已发给模型的请求，外部服务的留存取决于其政策。',
+    idleTimeoutMs: config.limits.sessionIdleTimeoutMs,
+  }));
+  app.post<{ Body: { question?: unknown } }>('/api/privacy/preview', { bodyLimit: 16_384 }, async (request, reply) => {
+    const question = request.body?.question;
+    if (typeof question !== 'string' || !question.trim() || question.length > config.limits.maxQuestionLength)
+      return reply.code(400).send({ error: { code: 'INVALID_INPUT' } });
+    return redactQuestion(question.trim());
+  });
 
   app.get('/api/health', async () => ({ status: 'ok' }));
 
