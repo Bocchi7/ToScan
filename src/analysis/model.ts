@@ -1,5 +1,6 @@
 import { trace } from '../diagnostics.ts';
 import OpenAI from 'openai';
+import { observeModelFetch } from '../model-transfer.ts';
 import type { ChatCompletionCreateParamsNonStreaming } from 'openai/resources/chat/completions';
 import defaults from '../../config/default.json' with { type: 'json' };
 import { AnalysisError } from './errors.ts';
@@ -97,7 +98,7 @@ export function createChatModel(options: ChatModelOptions, fetcher: typeof fetch
     apiKey: options.apiKey,
     timeout: timeoutMs,
     maxRetries: 0, // Format repair belongs to analyze(), not hidden SDK retries.
-    fetch: fetcher,
+    fetch: observeModelFetch(fetcher, baseUrl.origin, options.model),
     fetchOptions: { redirect: 'error' },
     logLevel: 'off',
   });

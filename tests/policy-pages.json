@@ -1,0 +1,225 @@
+[
+  {
+    "url": "https://st.music.163.com/official-terms/service",
+    "minChars": 7000,
+    "anchors": [
+      "服务条款的确认和接纳",
+      "用户隐私制度",
+      "信息储存及相关知识产权",
+      "13、其他",
+      "网易公司"
+    ],
+    "host": "y.music.163.com",
+    "exclude": [
+      "口令分享",
+      "复制口令码",
+      "扫码体验",
+      "loading . . ."
+    ]
+  },
+  {
+    "url": "https://st.music.163.com/official-terms/privacy",
+    "minChars": 10000,
+    "anchors": [
+      "网易云音乐隐私政策",
+      "通过使用COOKIES",
+      "投诉、举报"
+    ],
+    "host": "y.music.163.com",
+    "exclude": [
+      "口令分享",
+      "复制口令码",
+      "扫码体验",
+      "loading . . ."
+    ]
+  },
+  {
+    "url": "https://st.music.163.com/official-terms/children",
+    "minChars": 4000,
+    "anchors": [
+      "监护人须知",
+      "向其他方转让儿童个人信息",
+      "投诉、举报"
+    ],
+    "host": "y.music.163.com",
+    "exclude": [
+      "口令分享",
+      "复制口令码",
+      "扫码体验",
+      "loading . . ."
+    ]
+  },
+  {
+    "url": "https://terms.alicdn.com/legal-agreement/terms/suit_bu1_taobao/suit_bu1_taobao201811121436_80276.html",
+    "minChars": 1000,
+    "anchors": [
+      "权利归属",
+      "责任限制",
+      "知识产权保护"
+    ]
+  },
+  {
+    "url": "https://terms.alicdn.com/legal-agreement/terms/suit_bu1_taobao/suit_bu1_taobao202107082341_94990.html",
+    "minChars": 2500,
+    "anchors": [
+      "应用权限申请与使用情况说明",
+      "NSCameraUsageDescription",
+      "ohos.permission.READ_PASTEBOARD"
+    ]
+  },
+  {
+    "url": "https://terms.alicdn.com/legal-agreement/terms/suit_bu1_taobao/suit_bu1_taobao201703241622_61002.html",
+    "minChars": 13500,
+    "anchors": [
+      "淘宝网基本功能隐私政策",
+      "数据合作方情况说明",
+      "SDK详情",
+      "匿名化"
+    ]
+  },
+  {
+    "url": "https://terms.alicdn.com/legal-agreement/terms/TD/TD201609301342_19559.html",
+    "minChars": 10000,
+    "anchors": [
+      "淘宝平台服务协议",
+      "个人信息的保护",
+      "管辖与其他"
+    ]
+  },
+  {
+    "url": "https://terms.alicdn.com/legal-agreement/terms/privacy_other/20220822071248467/20220822071248467.html",
+    "minChars": 3500,
+    "anchors": [
+      "算法原理及信息处理情况说明",
+      "表情动作复刻算法",
+      "备案编号"
+    ]
+  },
+  {
+    "url": "https://terms.alicdn.com/legal-agreement/terms/suit_bu1_taobao/suit_bu1_taobao202105232129_47091.html",
+    "minChars": 900,
+    "anchors": [
+      "淘宝关联方共享说明",
+      "合作方类型",
+      "第三方SDK收集使用信息说明"
+    ]
+  },
+  {
+    "url": "https://terms.alicdn.com/legal-agreement/terms/suit_bu1_taobao/suit_bu1_taobao202002250047_23397.html",
+    "minChars": 2800,
+    "anchors": [
+      "华为推送SDK",
+      "阿里安全",
+      "微信OpenSDK"
+    ]
+  },
+  {
+    "url": "https://www.microsoft.com/zh-cn/servicesagreement/",
+    "minChars": 30000,
+    "anchors": [
+      "我们注重您的隐私",
+      "付款方式",
+      "第三方索赔",
+      "连接至Windows"
+    ]
+  },
+  {
+    "url": "https://www.douban.com/about/privacy",
+    "minChars": 12000,
+    "anchors": [
+      "北京豆网科技有限公司",
+      "突发公共卫生事件",
+      "争议解决"
+    ]
+  },
+  {
+    "url": "https://www.zhihu.com/term/privacy",
+    "minChars": 15000,
+    "anchors": [
+      "北京智者天下科技有限公司",
+      "授权合作伙伴",
+      "历史版本查阅"
+    ]
+  },
+  {
+    "url": "https://www.apple.com.cn/legal/privacy/szh/",
+    "minChars": 8000,
+    "anchors": [
+      "隐私政策阐释",
+      "处理你的交易",
+      "如果你的投诉"
+    ]
+  },
+  {
+    "url": "https://www.mozilla.org/en-US/privacy/firefox/",
+    "minChars": 28000,
+    "anchors": [
+      "we build Firefox",
+      "What data we process",
+      "Compliance with law"
+    ]
+  },
+  {
+    "url": "https://www.apache.org/licenses/LICENSE-2.0.txt",
+    "minChars": 8000,
+    "anchors": [
+      "Apache License",
+      "Redistribution",
+      "limitations under the License"
+    ]
+  },
+  {
+    "url": "https://www.w3.org/policies/privacy/",
+    "minChars": 3000,
+    "anchors": [
+      "This document supersedes",
+      "Mailing lists associated",
+      "Do-Not-Track"
+    ]
+  },
+  {
+    "url": "https://www.cloudflare.com/privacypolicy/",
+    "minChars": 37000,
+    "anchors": [
+      "Cloudflare Privacy Policy",
+      "You can ask us to delete",
+      "dpo@cloudflare.com"
+    ]
+  },
+  {
+    "url": "https://www.spotify.com/us/legal/privacy-policy/",
+    "minChars": 33000,
+    "anchors": [
+      "This Privacy Policy describes",
+      "Payment and Purchase Data",
+      "data controller of personal data"
+    ]
+  },
+  {
+    "url": "https://www.adobe.com/privacy/policy.html",
+    "minChars": 34000,
+    "anchors": [
+      "The Adobe Privacy Policy",
+      "Providing you with",
+      "Data Privacy Framework Principles"
+    ]
+  },
+  {
+    "url": "https://www.mozilla.org/en-US/about/legal/terms/mozilla/",
+    "minChars": 8500,
+    "anchors": [
+      "Please read the terms",
+      "You understand and agree",
+      "Transparency Page"
+    ]
+  },
+  {
+    "url": "https://www.apple.com/legal/internet-services/terms/site.html",
+    "minChars": 16000,
+    "anchors": [
+      "These Terms and Conditions",
+      "Each of these policies",
+      "Apple Legal Team"
+    ]
+  }
+]

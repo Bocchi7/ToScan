@@ -2,6 +2,33 @@
 
 依据开题文档的三人分工，以及已确定的独立网页、浏览器扩展和小范围内测方案。首版采用 TypeScript。网页和扩展由 Alice 维护，分析模块由 Bob 维护，Fastify 服务由 Carol 维护。Bob 的模块在服务进程内运行，跨模块接口通过共享类型约定。
 
+## 后端隐私与证据接口
+
+以下为增量接口。原有提交和追问仍须显式提供 `consentToModel: true`。网页和扩展可以独立接入，不必改动原来的引用定位。
+
+| 请求或字段 | 约定 |
+| --- | --- |
+| `GET /api/privacy` | 说明预览、网页读取、模型数据范围、脱敏局限、会话留存和默认空闲有效期。 |
+| `POST /api/privacy/preview` | 输入 `{"question":"邮箱 demo@example.org 会被共享吗？"}`，返回 `{"text":"邮箱 【邮箱】 会被共享吗？","counts":{"email":1}}`。仅返回命中的类别及次数。原问题会到达本后端，接口不建会话、不抓网页、不调模型。 |
+| `answer.receipt` | 每个成功的分析或追问响应附本次 HTTP 请求的记录。预览可不调用，正式分析会独立执行相同规则。 |
+| `receipt.selected` 和 `receipt.related` | 按本次涉及的不同原始 URL 统计。requested = read + failed + skipped，reused 是 read 中复用旧快照的数量。related 只包含实际尝试或被预算跳过的补查，不统计页面上所有链接。 |
+| `receipt.documents[]` | 按文档 ID 去重。scope 取 selected、related、previous。source 区分 backend 和 browser。readAt 为后端取得正文或接收浏览器补读的时间，sha256 对段落数组 JSON 的 UTF-8 字节计算，供核对快照一致性，不能证明网站真实性。 |
+| `paragraphs / inputParagraphs / citedParagraphs` | 已获得的段落数、本次 SDK 请求正文中出现的不同段落 ID 数、通过逐字验证的不同引用段落数。包括工具返回的正文。历史引用与搜索片段不计入正文。未观测到请求体时 inputParagraphs 为 null。 |
+| `redactions / historyOmitted / candidatesOmitted` | 当前问题的规则命中次数，省略的旧对话轮数和候选链接数。候选保留原 ID，未曝光的 ID 不允许工具读取。 |
+| `receipt.transfers[]` | 一次 SDK fetch 尝试对应一项，包括服务 origin、模型名、序列化请求体字节数、问题字符数、历史轮数、工具消息、搜索片段数和各文档段落数。状态为 pending、http-ok、http-error 或 transport-error。网络成功不代表模型结论正确。 |
+| `error.transfers` | 失败或浏览器补读暂停前若已有模型尝试则一并返回。409 暂停和恢复分别记账，界面应依次保留，避免只展示最后一次。 |
+
+展示建议为“已读取 1 份主协议，2 份附件中读到 1 份。快照共 3 段，模型请求中包含 3 段，最终引用 1 段”。不要将任何比率标成回答可信度。若读不到附件，可显示“未能核实第三方名单”。无法观测请求时显示“未记录到模型请求体”。
+
+查询参数和片段在模型视图移除。网页读取、同意后的补读、用户自己的来源链接和快照保留原地址。完整原文可含个人信息，脱敏无法覆盖任意路径、自由文本或图片。接口使用 no-store，回执不保存问题原文、凭证或引文。模型服务商可能独立保存请求。浏览器授权、原文访问和清除仍按原会话规则执行。
+
+### 追问与证据适用范围
+
+- 改变链接集合会默认切换证据范围，同时隔离旧的模型历史和工具候选。没有新链接时继续当前范围。当前链接全部读取失败时不调用模型，下次无链接追问也不会回退到旧平台。用户仍可通过原会话查看旧快照。
+- 指定 `evidenceScope: "selected"` 仅使用本次选择与其关联材料，必须提供链接。指定 `"compare"` 或在问题中明确提出与上一份比较时允许引入此前的活动材料。“只看”或“不要比较”等限制优先。回执 `evidenceScope` 标明 selected、compare 或 continue，`documents[].inScope` 标明可引用的材料。
+- `bodyRedactions` 单独统计模型副本中段落正文及章节标题的替换次数，可能包含最终因超出预算而省略的段落。原文和模型可见副本都要能定位逐字引文，跨越替换占位符的引文会被剔除。观测到 SDK 请求时还核对对应段落或搜索片段是否出现。
+- `rejectedFindings` 按判断计数。invalidCitation 表示无有效引文，outOfScope 表示范围或来源不符，contradiction 表示许可与禁止方向相反，unsupportedClaim 表示部分明确的条件、期限或处理动作得不到支持，protectedText 表示引文跨越脱敏内容。每条被剔除的判断按首个原因计一次，在 gaps 中返回可显示的提示。检查仅覆盖部分明确模式，不能替代对适用条件的人工复核。
+
 ## 分工边界
 
 | 负责人 | 独立交付 | 依赖和验收方式 |

@@ -1,0 +1,194 @@
+[
+  {
+    "id": "fee-schedule",
+    "html": "<style>.retired { display:none }</style><main><h2>提前终止</h2><p>剩余款项按<span class=\"retired\">原价</span>实付价格退还。</p></main>",
+    "expected": "提前终止剩余款项按实付价格退还。",
+    "why": "行内历史措辞由类规则隐藏。"
+  },
+  {
+    "id": "family-editions",
+    "html": "<style>#guardian-copy{display: none !important}</style><article><h2>家庭空间</h2><div id=\"guardian-copy\"><p>监护人可导出全家记录。</p></div><p>成员仅可导出自己的记录。</p></article>",
+    "expected": "家庭空间成员仅可导出自己的记录。",
+    "why": "ID 规则仅作用于一个版本。"
+  },
+  {
+    "id": "notice-two-copies",
+    "html": "<style>.paper, #kiosk {visibility: hidden}</style><article><div class=\"paper\">邮寄送达。</div><p>通过站内信送达。</p><p id=\"kiosk\">现场送达。</p></article>",
+    "expected": "通过站内信送达。",
+    "why": "同一规则以列表指定两个隐藏节点。"
+  },
+  {
+    "id": "sdk-categories",
+    "html": "<style>/* 删除测试供应商 */ .demo {display: none;}</style><main><h2>受托处理者</h2><table><tr><th>名称</th><th>访问范围</th></tr><tr class=\"demo\"><td>样本服务</td><td>全部文件</td></tr><tr><td>云桥翻译</td><td>选中原文</td></tr></table></main>",
+    "expected": "受托处理者名称访问范围云桥翻译选中原文",
+    "why": "表格测试行不应成为供应商。"
+  },
+  {
+    "id": "cache-expiry",
+    "html": "<style>.expired{DISPLAY:NONE!important;}</style><article><p class=\"item expired subtle\">缓存永久保留。</p><p>关闭窗口即清除缓存。</p></article>",
+    "expected": "关闭窗口即清除缓存。",
+    "why": "属性大小写与多个类名。"
+  },
+  {
+    "id": "similar-class-names",
+    "html": "<style>.trial {display:none}</style><main><p class=\"trial-summary\">到期后不会自动续订。</p><p class=\"trial\">免费体验自动转为付费。</p></main>",
+    "expected": "到期后不会自动续订。",
+    "why": "短类名不能误伤长类名。"
+  },
+  {
+    "id": "empty-legacy-rules",
+    "html": "<style>/* .optout{display:none} */ .old-version{display:none}</style><main><p class=\"optout\">可关闭个性化推荐。</p><p>关闭后仍会展示通用广告。</p></main>",
+    "expected": "可关闭个性化推荐。关闭后仍会展示通用广告。",
+    "why": "注释和未命中的规则不改变正文。"
+  },
+  {
+    "id": "unhide-current",
+    "html": "<style>.notice{display:none}.notice{display:block}</style><p class=\"notice\">仅在设备本地比对声纹。</p><p>原始录音随即删除。</p>",
+    "expected": "仅在设备本地比对声纹。原始录音随即删除。",
+    "why": "相同优先级后声明覆盖前者。"
+  },
+  {
+    "id": "none-parent-visible-child",
+    "html": "<style>.offline{display:none}.child{display:block}</style><section><div class=\"offline\"><div class=\"child\"><p>可通过营业厅办理。</p></div></div><p>仅支持在客户端内办理。</p></section>",
+    "expected": "仅支持在客户端内办理。",
+    "why": "后代不能覆盖祖先的 display:none。"
+  },
+  {
+    "id": "nested-recipient",
+    "html": "<main><a href=\"/vendors\">支付渠道<span style=\"display:none\"><em>及代理商</em></span></a><p>仅接收订单编号。</p></main>",
+    "expected": "支付渠道仅接收订单编号。",
+    "why": "嵌套链接标题与可见文字应一致。"
+  },
+  {
+    "id": "heading-subtree",
+    "html": "<article><h2>相册权限<small hidden>（必选）</small><span>（可选）</span></h2><p>拒绝后允许改用文字申诉。</p></article>",
+    "expected": "相册权限（可选）拒绝后允许改用文字申诉。",
+    "why": "标题内隐藏旧标签。"
+  },
+  {
+    "id": "support-notes",
+    "html": "<main><h2>发票申请</h2><aside><p>注意，红字发票不适用本节。</p></aside><p>可在交易完成后申请电子发票。</p></main>",
+    "expected": "发票申请注意，红字发票不适用本节。可在交易完成后申请电子发票。",
+    "why": "有实质条件的侧栏须保留。"
+  },
+  {
+    "id": "appendix-menu",
+    "html": "<main><h2>人工复核</h2><p>拒绝自动审批结果后，您可申请人工复核。</p><p>我们在收到材料后的五个工作日内告知结果。</p><aside><ul><li><a href=\"/account\">账户协议</a></li><li><a href=\"/redeem\">兑换说明</a></li><li><a href=\"/minor\">未成年保护</a></li></ul></aside></main>",
+    "expected": "人工复核拒绝自动审批结果后，您可申请人工复核。我们在收到材料后的五个工作日内告知结果。",
+    "why": "并列文档菜单不得拼接为人工复核条款。"
+  },
+  {
+    "id": "essential-aside-link",
+    "html": "<main><p>商户需完整保存退款凭据。</p><aside><p>发生争议时，<a href=\"/evidence\">举证期限</a>从收到通知当日计算，详见<a href=\"/appeal\">申诉办法</a>。</p></aside></main>",
+    "expected": "商户需完整保存退款凭据。发生争议时，举证期限从收到通知当日计算，详见申诉办法。",
+    "why": "带多个链接的连续免责说明不能整体丢弃。"
+  },
+  {
+    "id": "info-directory",
+    "html": "<main><aside><ol><li><a href=\"/sub\">订阅服务条款</a></li><li><a href=\"/cloud\">云存储协议</a></li><li><a href=\"/safety\">账号安全指引</a></li></ol></aside></main>",
+    "expected": null,
+    "why": "仅含协议索引，不能称为获取正文。"
+  },
+  {
+    "id": "crosslink-note",
+    "html": "<nav><a href=\"/v1\">2018版</a><a href=\"/v2\">2023版</a></nav><main><h1>迁移须知</h1><p>迁移后旧端不再保存副本。</p><p>可在<a href=\"/tools\">导出中心</a>下载历史文件。</p></main>",
+    "expected": "迁移须知迁移后旧端不再保存副本。可在导出中心下载历史文件。",
+    "why": "只剔除版本切换器。"
+  },
+  {
+    "id": "write-fee-band",
+    "html": "<body><script>document.write('<article><h2>折扣条件</h2><p>连续订阅满三个自然月可申请折扣。</p></article>')</script></body>",
+    "expected": "折扣条件连续订阅满三个自然月可申请折扣。",
+    "why": "固定 HTML 写入包含章节标题。"
+  },
+  {
+    "id": "write-fragment",
+    "html": "<main><p>日累计额度<script>document.write('<strong>不超过二百元</strong>');</script>，次日重置。</p></main>",
+    "expected": "日累计额度不超过二百元，次日重置。",
+    "why": "内联文档写入应留在原句中。"
+  },
+  {
+    "id": "html-decoding",
+    "html": "<article id=\"rights\"></article><script>document.getElementById('rights').innerHTML = '<p>匿名用户可上传 &lt; 2 MB 的附件。</p>';</script>",
+    "expected": "匿名用户可上传<2MB的附件。",
+    "why": "HTML 插入应解码字符实体。"
+  },
+  {
+    "id": "literal-tag-text",
+    "html": "<div id=\"fields\"></div><script>document.getElementById(\"fields\").textContent=\"导出文件中的 <contact> 表示紧急联系人。\";</script>",
+    "expected": "导出文件中的<contact>表示紧急联系人。",
+    "why": "文本写入中尖括号是字段说明，不能当标签删除。"
+  },
+  {
+    "id": "text-entity",
+    "html": "<main id=\"export\"></main><script>document.getElementById(\"export\").textContent = \"撤销授权时保留字符串 &amp; 以便核对。\";</script>",
+    "expected": "撤销授权时保留字符串&amp;以便核对。",
+    "why": "文本写入中实体必须保留字面值。"
+  },
+  {
+    "id": "replace-stale-text",
+    "html": "<h2>短信通知</h2><p id=\"scope\">系统默认开启。</p><script>document.getElementById(\"scope\").textContent=\"需您主动勾选后才会发送。\";</script>",
+    "expected": "短信通知需您主动勾选后才会发送。",
+    "why": "固定覆盖应替换原条款。"
+  },
+  {
+    "id": "notification-break",
+    "html": "<div id=\"message\"></div><script>document.getElementById(\"message\").innerText = \"我们通过邮件发送提醒。\\n退订后停止发送。\";</script>",
+    "expected": "我们通过邮件发送提醒。退订后停止发送。",
+    "why": "转义换行不应变成反斜杠字母。"
+  },
+  {
+    "id": "text-selector",
+    "html": "<section><h2>团体账户</h2><div id=\"org-note\"></div></section><script>document.querySelector(\"#org-note\").textContent = \"离开组织后仅管理员可恢复席位。\";</script>",
+    "expected": "团体账户离开组织后仅管理员可恢复席位。",
+    "why": "ID 选择器定位文档中的空位。"
+  },
+  {
+    "id": "two-disjoint-rules",
+    "html": "<main><p id=\"trial\"></p><p id=\"paid\"></p></main><script>document.getElementById('paid').textContent='正式套餐按月扣费。';document.getElementById('trial').textContent='体验期免收费用。';</script>",
+    "expected": "体验期免收费用。正式套餐按月扣费。",
+    "why": "以 DOM 顺序读取，不能按赋值顺序拼句。"
+  },
+  {
+    "id": "runtime-account",
+    "html": "<main id=\"warranty\"><p>保修期一年。</p></main><script>if (sessionStorage.getItem(\"business\")) document.getElementById(\"warranty\").innerHTML = \"<p>企业设备不享受保修。</p>\";</script>",
+    "expected": null,
+    "why": "按用户身份改变的条款不能静态选一版。"
+  },
+  {
+    "id": "async-contract",
+    "html": "<section id=\"credit\"><p>无需提交担保。</p></section><script>fetch(\"/contract\").then(r=>r.text()).then(t=>document.getElementById(\"credit\").innerHTML=t);</script>",
+    "expected": null,
+    "why": "异步服务端协议覆盖已有文案。"
+  },
+  {
+    "id": "conditional-layout",
+    "html": "<style>@media (min-width:700px){.mobile{display:none}}@media (max-width:699px){.desktop{display:none}}</style><article><div class=\"desktop\">请在桌面端申请销户。</div><div class=\"mobile\">请通过手机客服申请销户。</div></article>",
+    "expected": null,
+    "why": "依赖视口的互斥指引。"
+  },
+  {
+    "id": "dynamic-class",
+    "html": "<style>.inactive{display:none}</style><article><p id=\"sync\" class=\"inactive\">新设备会自动同步。</p><p>换机前请备份。</p></article><script>if (location.hash===\"#sync\") document.getElementById(\"sync\").classList.remove(\"inactive\");</script>",
+    "expected": null,
+    "why": "CSS 可见性受运行时路由控制。"
+  },
+  {
+    "id": "locale-edition",
+    "html": "<main id=\"billing\"></main><script>const clause=navigator.language===\"zh-CN\" ? \"每月结算。\" : \"Settlement is weekly.\";document.getElementById(\"billing\").textContent=clause;</script>",
+    "expected": null,
+    "why": "设备语言选择不同完整协议。"
+  },
+  {
+    "id": "script-evidence",
+    "html": "<div id=\"signed\"></div><script type=\"application/json\">{\"draft\":\"同意共享收件地址。\",\"status\":\"not-published\"}</script>",
+    "expected": null,
+    "why": "未发布草稿不能成为可见条款。"
+  },
+  {
+    "id": "expiry-refetch",
+    "html": "<main id=\"terms\"><p>常规会员免收跨区费用。</p></main><script>setTimeout(function(){document.getElementById(\"terms\").textContent=window.currentEdition},200);</script>",
+    "expected": null,
+    "why": "延迟的运行时覆盖使默认文案不可靠。"
+  }
+]

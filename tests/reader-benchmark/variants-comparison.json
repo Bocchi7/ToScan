@@ -1,0 +1,105 @@
+{
+  "sha256": "f57e3236a235d0c37a907053d29d073930fd691247d4cb3526e7df2be02f60ec",
+  "main": {
+    "positive": {
+      "passed": 7,
+      "total": 24
+    },
+    "negative": {
+      "passed": 3,
+      "total": 8
+    },
+    "errors": [
+      "fee-schedule",
+      "family-editions",
+      "notice-two-copies",
+      "sdk-categories",
+      "cache-expiry",
+      "similar-class-names",
+      "none-parent-visible-child",
+      "appendix-menu",
+      "write-fee-band",
+      "write-fragment",
+      "html-decoding",
+      "literal-tag-text",
+      "text-entity",
+      "replace-stale-text",
+      "notification-break",
+      "text-selector",
+      "two-disjoint-rules",
+      "runtime-account",
+      "async-contract",
+      "conditional-layout",
+      "dynamic-class",
+      "expiry-refetch"
+    ]
+  },
+  "previous": {
+    "positive": {
+      "passed": 6,
+      "total": 24
+    },
+    "negative": {
+      "passed": 5,
+      "total": 8
+    },
+    "errors": [
+      "fee-schedule",
+      "family-editions",
+      "notice-two-copies",
+      "sdk-categories",
+      "cache-expiry",
+      "similar-class-names",
+      "unhide-current",
+      "none-parent-visible-child",
+      "appendix-menu",
+      "write-fee-band",
+      "write-fragment",
+      "html-decoding",
+      "literal-tag-text",
+      "text-entity",
+      "replace-stale-text",
+      "notification-break",
+      "text-selector",
+      "two-disjoint-rules",
+      "runtime-account",
+      "async-contract",
+      "expiry-refetch"
+    ]
+  },
+  "first": {
+    "positive": {
+      "passed": 15,
+      "total": 24
+    },
+    "negative": {
+      "passed": 5,
+      "total": 8
+    },
+    "errors": [
+      "notice-two-copies",
+      "sdk-categories",
+      "appendix-menu",
+      "write-fee-band",
+      "write-fragment",
+      "replace-stale-text",
+      "notification-break",
+      "text-selector",
+      "two-disjoint-rules",
+      "runtime-account",
+      "async-contract",
+      "expiry-refetch"
+    ]
+  },
+  "regression": {
+    "positive": {
+      "passed": 24,
+      "total": 24
+    },
+    "negative": {
+      "passed": 8,
+      "total": 8
+    },
+    "errors": []
+  }
+}

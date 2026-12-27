@@ -95,7 +95,12 @@ test('logs distinguish model request timeout from the overall deadline without a
       { ...config.limits, analysisTimeoutMs: mode === 'overall' ? 15 : 1000 });
     t.after(() => service.close());
     const result = await withTrace('test', () => service.create({ urls: [url], question: 'PRIVATE_QUESTION', consentToModel: true }), e => events.push(e));
-    assert.deepEqual(result, { ok: false, code: 'ANALYSIS_TIMEOUT' });
+    assert.ok(!result.ok);
+    const { transfers, ...error } = result;
+    assert.deepEqual(error, { ok: false, code: 'ANALYSIS_TIMEOUT' });
+    assert.equal(transfers?.length, 1);
+    assert.equal(transfers?.[0].origin, 'https://model.example');
+    assert.ok(!JSON.stringify(transfers).includes('PRIVATE_QUESTION'));
     // Host cancellation can finish the request race before the child unwinds.
     await new Promise(resolve => setImmediate(resolve));
     assert.ok(events.some(e => e.event === 'material.end'));

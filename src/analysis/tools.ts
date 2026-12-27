@@ -70,7 +70,8 @@ export function createToolExecutor(materials: Material[], tools: AnalysisTools) 
     // Reuse an already supplied document without spending Carol's read budget.
     for (const id of requested) {
       const url = candidates.get(id);
-      const material = url ? [...documents.values()].find(item => item.document.url === url) : undefined;
+      // A projected URL can represent several distinct signed documents.
+      const material = url && !tools.resolveById ? [...documents.values()].find(item => item.document.url === url) : undefined;
       if (!cache.has(id) && material) cache.set(id, { candidateId: id, result: { ok: true, material } });
     }
     const pending = requested.filter(id => candidates.has(id) && !cache.has(id));

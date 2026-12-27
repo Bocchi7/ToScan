@@ -1,0 +1,171 @@
+{
+  "revision": "1748ae62f5dcf67a6855b7043317f7bb679e0b22",
+  "synthetic": {
+    "before": {
+      "positive": 30,
+      "nonempty": 22,
+      "nonemptyRate": 0.7333,
+      "exact": 20,
+      "exactRate": 0.6667,
+      "precision": 0.7053,
+      "recall": 0.7333,
+      "f1": 0.7151,
+      "negative": 12,
+      "rejected": 7,
+      "rejectionRate": 0.5833,
+      "meanMs": 0.1634,
+      "p95Ms": 0.3355,
+      "errors": [
+        "css-hidden",
+        "breadcrumbs",
+        "label",
+        "two-step",
+        "same-target",
+        "fixed-write",
+        "delayed",
+        "click-free",
+        "split",
+        "spa-state",
+        "captcha",
+        "login",
+        "conflicting",
+        "gateway",
+        "javascript-required"
+      ]
+    },
+    "after": {
+      "positive": 30,
+      "nonempty": 30,
+      "nonemptyRate": 1,
+      "exact": 30,
+      "exactRate": 1,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "negative": 12,
+      "rejected": 12,
+      "rejectionRate": 1,
+      "meanMs": 0.2009,
+      "p95Ms": 0.3455,
+      "errors": []
+    },
+    "diff": [
+      {
+        "page": "css-hidden",
+        "before": false,
+        "after": true
+      },
+      {
+        "page": "breadcrumbs",
+        "before": false,
+        "after": true
+      },
+      {
+        "page": "label",
+        "before": false,
+        "after": true
+      },
+      {
+        "page": "two-step",
+        "before": false,
+        "after": true
+      },
+      {
+        "page": "same-target",
+        "before": false,
+        "after": true
+      },
+      {
+        "page": "fixed-write",
+        "before": false,
+        "after": true
+      },
+      {
+        "page": "delayed",
+        "before": false,
+        "after": true
+      },
+      {
+        "page": "click-free",
+        "before": false,
+        "after": true
+      },
+      {
+        "page": "split",
+        "before": false,
+        "after": true
+      },
+      {
+        "page": "spa-state",
+        "before": false,
+        "after": true
+      },
+      {
+        "page": "captcha",
+        "before": false,
+        "after": true
+      },
+      {
+        "page": "login",
+        "before": false,
+        "after": true
+      },
+      {
+        "page": "conflicting",
+        "before": false,
+        "after": true
+      },
+      {
+        "page": "gateway",
+        "before": false,
+        "after": true
+      },
+      {
+        "page": "javascript-required",
+        "before": false,
+        "after": true
+      }
+    ]
+  },
+  "historical": {
+    "before": {
+      "available": 129,
+      "nonempty": 125,
+      "bodyMatch": 111,
+      "quotes3": 124,
+      "strict": 110,
+      "strictRate": 0.8527,
+      "strictOfAll": 0.8397,
+      "meanMs": 8.055,
+      "p95Ms": 29.0668
+    },
+    "after": {
+      "available": 129,
+      "nonempty": 127,
+      "bodyMatch": 114,
+      "quotes3": 127,
+      "strict": 113,
+      "strictRate": 0.876,
+      "strictOfAll": 0.8626,
+      "meanMs": 10.5613,
+      "p95Ms": 35.2957
+    },
+    "diff": [
+      {
+        "page": "chiscdc.com.cn",
+        "before": false,
+        "after": true
+      },
+      {
+        "page": "fenbi.com",
+        "before": false,
+        "after": true
+      },
+      {
+        "page": "gamingonlinux.com",
+        "before": false,
+        "after": true
+      }
+    ]
+  }
+}

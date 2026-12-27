@@ -14,6 +14,9 @@ export interface BrowserDocument {
 export type BrowserReadResult = BrowserDocument | { url: string; title: string; pdfUrl: string };
 
 export interface BrowserReadOptions {
+  // A new selection normally starts a separate evidence set. Explicit
+  // comparison can include the immediately preceding active set.
+  evidenceScope?: 'selected' | 'compare';
   resumeToken?: string;
   relatedRead?: 'available' | 'complete';
   // Explicit URLs in this submission that can use the connected extension.
@@ -57,6 +60,7 @@ export interface UpdateModelSettings extends Partial<Omit<ModelSettings, 'apiKey
 
 export interface ErrorResponse {
   error: {
+    transfers?: ModelTransfer[];
     code:
       | 'BROWSER_READ_NEEDED' | 'INVALID_INPUT' | 'NOT_FOUND'
       | 'ANALYSIS_BUSY' | 'ANALYSIS_FAILED' | 'ANALYSIS_TIMEOUT' | 'MODEL_NOT_CONFIGURED';
@@ -106,7 +110,54 @@ export type Gap =
   | { code: 'MISSING_CLAUSE' | 'AMBIGUOUS_CLAUSE' | 'CONFLICTING_SOURCES'; detail: string }
   | { code: 'BUDGET_EXHAUSTED' | 'CITATION_INVALID' };
 
+export interface ModelTransfer {
+  origin: string;
+  model: string;
+  status: 'pending' | 'http-ok' | 'http-error' | 'transport-error';
+  bytes: number | null;
+  input: {
+    questionChars: number;
+    historyTurns: number;
+    toolMessages: number;
+    searchSnippets: number;
+    documents: { documentId: string; paragraphs: number }[];
+  } | null;
+}
+
+export interface ReadCoverage {
+  requested: number;
+  read: number;
+  reused: number; // subset of read
+  failed: number;
+  skipped: number;
+}
+
+export interface AnalysisReceipt {
+  scope: 'request';
+  redactions: Record<string, number>;
+  bodyRedactions: Record<string, number>;
+  evidenceScope: 'selected' | 'continue' | 'compare';
+  rejectedFindings: { invalidCitation: number; outOfScope: number; contradiction: number; unsupportedClaim: number; protectedText: number };
+  selected: ReadCoverage;
+  related: ReadCoverage;
+  historyOmitted: number;
+  candidatesOmitted: number;
+  documents: {
+    documentId: string;
+    source: 'browser' | 'backend';
+    scope: 'selected' | 'related' | 'previous';
+    inScope: boolean;
+    readAt: string;
+    sha256: string;
+    paragraphs: number;
+    inputParagraphs: number | null;
+    citedParagraphs: number;
+  }[];
+  transfers: ModelTransfer[];
+}
+
 export interface AnswerResponse {
+  receipt?: AnalysisReceipt;
   documentReads?: { url: string; status: 'backend' | 'browser' | 'failed' | 'notAuthorized' | 'captureFailed' }[];
   analysisId: string;
   findings: Finding[];
